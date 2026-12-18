@@ -82,6 +82,7 @@ details summary{cursor:pointer;font-weight:800;min-height:32px}
 /* 演出の切り替え */
 .seg{display:flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;min-height:40px;font-size:14px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chk{display:flex;align-items:center;gap:8px;font-weight:800}.chk input{width:22px;height:22px;margin:0}
+.edu-only{display:none}
 
 /* ===== M案：教育ソフト風（事業部のプロダクトの配色・形） ===== */
 html[data-skin=edu]{color-scheme:light;--bg:#ffffff;--ink:#1f2328;--mut:#5c6470;--line:#c6d3e1;--card:#eff5fa;--pan:#ffffff;--c3:#3070b2;--c1:#c14334;--gold:#c14334;--silver:#3070b2;--bronze:#3070b2;--blue:#3070b2;--navy:#293340;--chip:#465b84;--yel:#f6e170}
@@ -120,11 +121,55 @@ html[data-skin=edu] .pjoin{background:var(--card);border-radius:4px}
 html[data-skin=edu] input,html[data-skin=edu] textarea{border-radius:4px}
 html[data-skin=edu] .plist li.done{border-color:var(--blue);color:var(--blue)}
 html[data-skin=edu] .pend li{border-color:var(--yel)}
+/* --- M案の配置 --- */
+html[data-skin=edu] .edu-only{display:revert}
+html[data-skin=edu] .top{padding:0 max(2vw,16px);min-height:64px}
+html[data-skin=edu] .top h1{display:flex;align-items:center;gap:14px;font-size:18px}
+html[data-skin=edu] .top .ttl{border:2px solid #fff;border-radius:8px;padding:3px 12px}
+html[data-skin=edu] .top h1 small{display:inline;font-size:16px;font-weight:700;color:#fff}
+html[data-skin=edu] .hstat2{font-size:15px;font-weight:700;color:#fff}
+html[data-skin=edu] .crumb{display:block;background:var(--card);color:var(--blue);font-size:17px;font-weight:700;padding:12px max(2vw,16px)}
+html[data-skin=edu] #host.wrap{max-width:none;padding:0}
+html[data-skin=edu] .host{grid-template-columns:250px minmax(0,1fr) 330px;gap:0;align-items:stretch}
+html[data-skin=edu] .host>section{padding:24px 28px}html[data-skin=edu] .host>.side{padding:24px 24px 24px 0;align-content:start}
+html[data-skin=edu] .lside{display:block;background:var(--navy);min-height:calc(100vh - 112px)}
+html[data-skin=edu] .lside #tbox{border:0;border-radius:0;padding:0 0 10px}
+html[data-skin=edu] .lside #tbox h2{margin:0 0 4px;padding:18px 20px;font-size:17px}
+html[data-skin=edu] .lside #tbox .rank{margin:0;padding:0 16px;gap:0}
+html[data-skin=edu] .lside #tbox .rank li{padding:14px 4px;font-size:16px;grid-template-columns:auto minmax(0,1fr) auto}
+html[data-skin=edu] .lside #tbox .rank li .pos{background:transparent;color:#98b9ea;padding:0;min-width:40px;text-align:start;font-size:15px}
+html[data-skin=edu] .lside #tbox .rank li:nth-child(1) .pos{background:transparent;color:var(--yel)}
+html[data-skin=edu] .lside #tbox .rank li:nth-child(1){background:transparent}
+html[data-skin=edu] .lside #tbox .muted{padding:0 20px}
+html[data-skin=edu] .lside #tbox .nm small{display:block;margin:0;font-size:12px;color:#98b9ea}
+html[data-skin=edu] .code{font-size:28px}
+html[data-skin=edu] .qhead{display:none}
+html[data-skin=edu] .qpanel{flex-wrap:wrap;padding:22px 28px;min-height:120px}html[data-skin=edu] .qlabel{flex-basis:100%;font-size:15px;font-weight:700;color:var(--mut);margin-bottom:-18px}
+html[data-skin=edu] .qpanel p{font-size:clamp(24px,2.8vw,36px)}
+html[data-skin=edu] .choices{gap:14px}
+html[data-skin=edu] .host .ch{flex-wrap:wrap;min-height:96px;padding:14px 18px;font-size:clamp(20px,2.4vw,30px);font-weight:900;align-content:space-between}
+html[data-skin=edu] .host .ch b{order:0}html[data-skin=edu] .host .ch span{order:1;flex:1 1 0;min-width:0}
+html[data-skin=edu] .host .ch em{order:2}
+html[data-skin=edu] .cbar{display:block;order:3;flex:0 0 100%;height:12px;background:#e6edf4;margin-top:24px;position:relative}
+html[data-skin=edu] .cbar::before{content:"";position:absolute;left:0;right:0;top:-14px;border-top:2px dashed #d5dde6}
+html[data-skin=edu] .ch.ok .cbar::before{border-top-color:#98b9ea}
+html[data-skin=edu] .cbar i{position:absolute;left:0;top:0;bottom:0;background:#98b9ea}
+html[data-skin=edu] .ch.ok .cbar i{background:var(--blue)}
+html[data-skin=edu] #hres:has(.rank),html[data-skin=edu] #hres:has(.pmsg){border:3px solid var(--blue);border-radius:4px;padding:6px 20px 14px;margin-top:22px}
+html[data-skin=edu] #hres .rhead{margin-top:8px;padding-bottom:10px;border-bottom:2px dashed #98b9ea}html[data-skin=edu] #hres .rhead h3{font-size:clamp(20px,2.2vw,26px);font-weight:900}
+html[data-skin=edu] #hres .rank{margin-top:6px;gap:0}
+html[data-skin=edu] #player .wrap,html[data-skin=edu] body:has(#player:not(.hide)){background:var(--card)}
+html[data-skin=edu] .pch .ch{background:#fff;justify-content:flex-start}
+html[data-skin=edu] .pch .ch::after{content:"";margin-left:auto;border:9px solid transparent;border-left:12px solid #3274d7;border-right:0}
+html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
+@media(max-width:1100px){html[data-skin=edu] .host{grid-template-columns:200px minmax(0,1fr)}html[data-skin=edu] .host>.side{grid-column:1/-1;padding:0 24px 24px}}
+@media(max-width:700px){html[data-skin=edu] .host{grid-template-columns:minmax(0,1fr)}html[data-skin=edu] .lside{min-height:0}html[data-skin=edu] .top h1 small{display:none}html[data-skin=edu] .top{flex-wrap:nowrap;min-height:56px}html[data-skin=edu] .top .ttl{white-space:nowrap}}
 .me-tag{font-size:14px;color:var(--mut);text-align:center}
 </style></head><body>
 
 <header class="top">
-  <h1>早押し4択クイズ<small>個人の早押しで、テーブル対抗</small></h1>
+  <h1><span class="ttl">早押し4択クイズ</span><small>個人の早押しで、テーブル対抗</small></h1>
+  <span class="hstat2 edu-only" id="hstat2"></span>
   <span class="conn" id="conn">準備中…</span>
 </header>
 <p class="note hide" id="warn"></p>
@@ -149,11 +194,13 @@ html[data-skin=edu] .pend li{border-color:var(--yel)}
 </style>
 
 <!-- ===== 司会者 ===== -->
+<div class="crumb edu-only hide" id="crumb"></div>
 <main class="wrap hide" id="host">
 <div class="host">
+  <nav class="lside edu-only" id="lside" aria-label="チーム順位"></nav>
   <section>
     <div class="qhead"><span class="qn" id="hqn">スタンバイ</span><span class="qs" id="hstat"></span></div>
-    <div class="qpanel"><p id="hq">参加者がそろったら「第1問を出す」を押してください。</p><img id="hqimg" class="hide" alt=""></div>
+    <div class="qpanel"><span class="qlabel edu-only" id="qlabel"></span><p id="hq">参加者がそろったら「第1問を出す」を押してください。</p><img id="hqimg" class="hide" alt=""></div>
     <div class="tbar"><i id="hbar"></i></div>
     <div class="choices" id="hch"></div>
     <div class="ctrl" id="hctrl"></div>
@@ -305,7 +352,10 @@ const SE={on:LS.get('quiz.se',true),vol:LS.get('quiz.vol',0.6),ctx:null,nb:null,
     for(let i=n-1;i>=1;i--)at(revealDelay(i,n),()=>this.play('pop'));
     if(n>1)at(revealDelay(1,n)+150,()=>this.play('roll',(TAME-150)/1000));
     at(revealDelay(0,n),()=>this.play('fanfare'))}};
-const setSkin=k=>{document.documentElement.dataset.skin=k==='edu'?'edu':'std'};
+const setSkin=k=>{const edu=k==='edu';document.documentElement.dataset.skin=edu?'edu':'std';
+  const tb=document.getElementById('tbox'),ls=document.getElementById('lside'),fx=document.getElementById('fxbox');
+  if(tb&&ls&&fx){if(edu&&tb.parentNode!==ls)ls.appendChild(tb);else if(!edu&&tb.parentNode===ls)fx.after(tb)}
+  const cr=document.getElementById('crumb');if(cr)cr.classList.toggle('hide',!edu||!document.getElementById('host')||document.getElementById('host').classList.contains('hide'))};
 /* up: 下から出すときの全体の人数（数字）。false なら上から順に出す */
 /* off: 描き直したときに、すでに経過した時間（演出をやり直さないため） */
 function rankHTML(list,meKey,up,off=0){return list.map((r,i)=>`<li class="${r.k&&r.k===meKey?'me':''}" style="animation-delay:${up?Math.round(revealDelay(i,up)-off):Math.min(i,12)*90}ms"><span class="pos">${i+1}</span><span class="nm">${esc(r.n)}<small class="muted"> ${esc(tname(r.t))}</small></span><span class="tm">${sec(r.ms)}<span class="pt">+${r.pts}点</span></span></li>`).join('')}
@@ -313,7 +363,7 @@ function rankHTML(list,meKey,up,off=0){return list.map((r,i)=>`<li class="${r.k&
 function teamHTML(list,myT,slow){const L=list.length;return list.map((r,i)=>`<li class="${r.t===myT?'me':''}" style="animation-delay:${slow?(L-1-i)*450:Math.min(i,12)*90}ms"><span class="pos">${i+1}</span><span class="nm">${esc(tname(r.t))}<small>${r.m}人</small></span><span class="tm">${fmt(r.sc)}点</span></li>`).join('')}
 function choicesHTML(ch,{a=null,dist=null,tag='div'}={}){return ch.map((t,i)=>{
   const cls=['ch','c'+i];if(a!=null)cls.push(i===a?'ok':'dim');
-  return `<${tag} class="${cls.join(' ')}" data-c="${i}"${tag==='button'?' type="button"':''}><b>${i+1}</b><span>${esc(t)}</span>${dist?`<em>${dist[i]}人</em>`:''}</${tag}>`}).join('')}
+  return `<${tag} class="${cls.join(' ')}" data-c="${i}"${tag==='button'?' type="button"':''}><b>${i+1}</b><span>${esc(t)}</span>${dist?`<em>${dist[i]}人</em><i class="cbar edu-only"><i style="width:${Math.round(dist[i]/Math.max(1,dist.reduce((x,y)=>x+y,0))*100)}%"></i></i>`:''}</${tag}>`}).join('')}
 
 /* ================= 司会者 ================= */
 function startHost(){
@@ -328,7 +378,7 @@ function startHost(){
   if(!H.qs.length)H.qs=parseQs(SAMPLE);
 
   /* --- 演出：デザインと効果音 --- */
-  H.skin=LS.get('quiz.skin','std');setSkin(H.skin);
+  H.skin=LS.get('quiz.skin','std');setSkin(H.skin);setTimeout(()=>setSkin(H.skin),0);
   const paintSkin=()=>document.querySelectorAll('#skinsel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.skin===H.skin));
   paintSkin();
   $('#skinsel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;H.skin=b.dataset.skin;LS.set('quiz.skin',H.skin);setSkin(H.skin);paintSkin();push()});
@@ -548,6 +598,9 @@ function startHost(){
   let lastRes=null,res0='';
   function render(){
     const q=H.qs[H.qi],ph=H.phase,n=Object.keys(H.answers).length,last=H.qi>=H.qs.length-1;
+    $('#crumb').textContent=ph==='lobby'?`全${H.qs.length}問 ＞ スタンバイ`:ph==='end'?`全${H.qs.length}問 ＞ 結果発表`:ph==='teams'?`全${H.qs.length}問 ＞ チーム順位`:`全${H.qs.length}問 ＞ 第${H.qi+1}問`;
+    $('#qlabel').textContent=['lobby','end','teams'].includes(ph)?'':`第${H.qi+1}問`;
+    $('#hstat2').textContent=['open','closed','video','reveal'].includes(ph)?`回答 ${n}人${ph==='reveal'?` ・ 正解 ${H.rank.length}人`:''}`:'';
     $('#hqn').textContent=ph==='lobby'?'スタンバイ':ph==='end'?'結果発表':ph==='teams'?'チーム順位 中間発表':`第${H.qi+1}問`;
     $('#hstat').textContent=ph==='lobby'?`全${H.qs.length}問・制限${H.lim}秒・${H.rule.nt}テーブル`:ph==='end'||ph==='teams'?`${H.qi+1}問終了時点`:`${H.qi+1} / ${H.qs.length}　回答 ${n}人`;
     $('#hq').textContent=ph==='lobby'?'参加者がそろったら「第1問を出す」を押してください。':ph==='end'?'全問終了！ 優勝はどのテーブル？':ph==='teams'?'いまのチーム順位は…':q.q;
