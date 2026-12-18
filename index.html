@@ -33,6 +33,8 @@ input,textarea{font-size:16px;border:2px solid var(--line);border-radius:10px;pa
 .qpanel p{margin:0;font-size:clamp(24px,3.4vw,44px);font-weight:800;line-height:1.3;text-wrap:balance;flex:1}
 .qpanel{gap:28px}.qpanel img{flex:none;max-width:45%;max-height:300px;border-radius:12px;background:#fff;object-fit:contain}
 .pimg{display:block;width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#fff;margin-bottom:10px}
+.vbox{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}.vbox video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.vbar{display:flex;align-items:center;gap:12px;padding:14px 24px;color:#fff}.vbar p{margin:0;margin-inline-end:auto;font-size:clamp(18px,2.4vw,28px);font-weight:800}.vbar button{border-color:#fff;color:#fff;background:transparent}.vbar button.pri{background:#fff;color:#000}
 .imglist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.imglist li{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
 .imglist img{width:56px;height:42px;object-fit:cover;border-radius:6px;flex:none}.imglist span{flex:1;font-size:14px;overflow-wrap:anywhere}.imglist button{min-height:36px;padding:4px 10px;font-size:13px}
 .tbar{height:10px;border-radius:6px;background:var(--line);margin:18px 0;overflow:hidden}.tbar i{display:block;height:100%;width:0;background:var(--c1)}
@@ -137,18 +139,26 @@ details summary{cursor:pointer;font-weight:800;min-height:32px}
       <div class="row"><button class="pri" id="rsave">ルールを保存</button><span class="muted" id="rmsg"></span></div>
     </details></div>
     <div class="box"><details><summary>問題を編集</summary>
-      <p class="muted">1行に1問。「問題 | 選択肢1 | 選択肢2 | 選択肢3 | 選択肢4 | 正解の番号」の形で書きます。画像を出したい問題は、最後に「| 画像の名前」を足します（例：…| 1 | fuji.jpg）。最初はサンプル問題が入っています。</p>
+      <p class="muted">1行に1問。「問題 | 選択肢1 | 選択肢2 | 選択肢3 | 選択肢4 | 正解の番号」の形で書きます。画像を出したい問題は、最後に「| 画像の名前」を足します（例：…| 1 | fuji.jpg）。正解発表で動画を流したい問題は「| 動画の名前」を足します（画像と両方でもOK）。最初はサンプル問題が入っています。</p>
       <textarea id="qtext" spellcheck="false"></textarea>
       <div class="row"><label for="lim">制限時間</label><input id="lim" type="number" min="3" max="60" value="10"> 秒</div>
       <div class="row"><button class="pri" id="qsave">保存して最初から</button><span class="muted" id="qmsg"></span></div>
       <p class="muted" style="margin:16px 0 0"><b>画像</b>　ここで登録した画像は、このPCのブラウザにだけ保存されます。大きな画像は自動で縮小します。</p>
       <div class="row"><label class="muted" for="imgin">画像を追加</label><input id="imgin" type="file" accept="image/*" multiple style="width:auto;border:0;padding:0"></div>
       <ul class="imglist" id="imglist"></ul><p class="muted" id="imgmsg"></p>
+      <p class="muted" style="margin:16px 0 0"><b>動画</b>　正解発表のときに司会者の画面で全画面再生し、終わるとランキングの発表に進みます（スマホには流れません）。このPCのブラウザにだけ保存されます。</p>
+      <div class="row"><label class="muted" for="vidin">動画を追加</label><input id="vidin" type="file" accept="video/*" multiple style="width:auto;border:0;padding:0"></div>
+      <ul class="imglist" id="vidlist"></ul><p class="muted" id="vidmsg"></p>
     </details></div>
     <div class="box"><button id="newcode">部屋コードを変える</button><p class="muted" style="margin:8px 0 0">変えると、印刷したテーブル別QRコードは使えなくなります。</p></div>
   </aside>
 </div>
 </main>
+
+<div class="vbox hide" id="vbox" role="dialog" aria-label="正解の動画">
+  <video id="vid" playsinline preload="auto"></video>
+  <div class="vbar"><p id="vcap"></p><button id="vreplay">もう一度再生</button><button class="pri" id="vskip">ランキングへ</button></div>
+</div>
 
 <div class="sheet hide" id="sheet">
   <div class="bar"><h2>テーブル別QRコード</h2><button id="sheetprint">印刷</button><button class="pri" id="sheetclose">閉じる</button></div>
@@ -187,7 +197,8 @@ const SAMPLE=`日本でいちばん高い山は？ | 富士山 | 北岳 | 槍ヶ
 「みそひともじ」と呼ばれるのはどれ？ | 俳句 | 短歌 | 川柳 | 漢詩 | 2
 地球からいちばん近い恒星は？ | シリウス | 太陽 | プロキシマ・ケンタウリ | ベガ | 2
 オリンピックの五輪の色に含まれないのは？ | 青 | 黄 | 紫 | 緑 | 3`;
-const parseQs=t=>t.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(a=>a.length>=6&&a[0]).map(a=>({q:a[0],ch:a.slice(1,5),a:Math.min(4,Math.max(1,parseInt(a[5],10)||1))-1,img:(a[6]||'').trim()}));
+const parseQs=t=>t.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(a=>a.length>=6&&a[0]).map(a=>{const ex=a.slice(6).filter(Boolean),isV=n=>/\.(mp4|webm|mov|m4v|ogv)$/i.test(n);
+  return {q:a[0],ch:a.slice(1,5),a:Math.min(4,Math.max(1,parseInt(a[5],10)||1))-1,img:ex.find(n=>!isV(n))||'',vid:ex.find(isV)||''}});
 const setConn=(t,cls)=>{const c=$('#conn');c.textContent=t;c.className='conn'+(cls?' '+cls:'')};
 const warn=t=>{$('#warn').textContent=t;$('#warn').classList.toggle('hide',!t)};
 const hasPeer=typeof Peer!=='undefined';
@@ -199,11 +210,16 @@ const isPlayer=params.has('join')||params.has('room');
 /* 受け取った画像は data:image の base64 だけを通す */
 const okImg=d=>typeof d==='string'&&d.length<4e6&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d);
 /* 画像はこのブラウザの IndexedDB に保存。使えないときはメモリだけ */
-const IMG={mem:new Map(),db:null,
-  open(){return new Promise(res=>{try{const r=indexedDB.open('hayaoshi-quiz',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})},
-  async load(){await this.open();if(!this.db)return;await new Promise(res=>{try{const t=this.db.transaction('img').objectStore('img'),q=t.openCursor();q.onsuccess=()=>{const c=q.result;if(c){this.mem.set(c.key,c.value);c.continue()}else res()};q.onerror=()=>res()}catch(e){res()}})},
-  put(k,v){this.mem.set(k,v);try{this.db&&this.db.transaction('img','readwrite').objectStore('img').put(v,k)}catch(e){}},
-  del(k){this.mem.delete(k);try{this.db&&this.db.transaction('img','readwrite').objectStore('img').delete(k)}catch(e){}}};
+let DBP=null;
+const openDB=()=>DBP||(DBP=new Promise(res=>{try{const r=indexedDB.open('hayaoshi-quiz',2);
+  r.onupgradeneeded=()=>{for(const n of ['img','vid'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n)};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}}));
+function Shelf(name){return {mem:new Map(),db:null,
+  async load(){this.db=await openDB();if(!this.db)return;await new Promise(res=>{try{const q=this.db.transaction(name).objectStore(name).openCursor();q.onsuccess=()=>{const c=q.result;if(c){this.mem.set(c.key,c.value);c.continue()}else res()};q.onerror=()=>res()}catch(e){res()}})},
+  put(k,v){this.mem.set(k,v);try{this.db&&this.db.transaction(name,'readwrite').objectStore(name).put(v,k)}catch(e){}},
+  del(k){this.mem.delete(k);try{this.db&&this.db.transaction(name,'readwrite').objectStore(name).delete(k)}catch(e){}}}}
+/* 画像は縮小した data:image 文字列、動画はファイルそのもの（Blob）を保存 */
+const IMG=Shelf('img'),VID=Shelf('vid');
 function shrink(file,max=1280){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const r=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*r);cv.height=Math.round(im.height*r);
     const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',0.82))};
@@ -243,6 +259,35 @@ function startHost(){
     $('#imgmsg').textContent=missing.length?`見つからない画像：${missing.join('、')}（同じ名前で追加してください）`:'';
   }
   IMG.load().then(()=>{renderImgs();render()});
+  const mb=n=>n<1048576?Math.max(1,Math.round(n/1024))+'KB':(n/1048576).toFixed(n<10485760?1:0)+'MB';
+  function renderVids(){
+    const names=[...VID.mem.keys()].sort(),used=new Set(H.qs.map(q=>q.vid).filter(Boolean));
+    $('#vidlist').innerHTML=names.map(n=>`<li><span>${esc(n)} <small class="muted">${mb(VID.mem.get(n).size||0)}${used.has(n)?'':'・未使用'}</small></span><button data-copy="${esc(n)}">名前をコピー</button><button data-del="${esc(n)}">削除</button></li>`).join('');
+    const missing=[...used].filter(n=>!VID.mem.has(n));
+    $('#vidmsg').textContent=missing.length?`見つからない動画：${missing.join('、')}（同じ名前で追加してください）`:'';
+  }
+  VID.load().then(renderVids);
+  $('#vidin').addEventListener('change',e=>{
+    for(const f of e.target.files){if(f.size>500*1048576){$('#vidmsg').textContent=f.name+'：500MBを超える動画は登録できません';continue}VID.put(f.name,f)}
+    e.target.value='';renderVids();
+  });
+  $('#vidlist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.del!=null){VID.del(b.dataset.del);renderVids()}
+    else if(b.dataset.copy!=null){try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='コピーしました'}catch(err){b.textContent='コピー不可'}setTimeout(()=>b.textContent='名前をコピー',1200)}});
+  /* --- 正解発表の動画 --- */
+  let vurl=null;
+  const vEl=$('#vid');
+  function playVideo(){const q=H.qs[H.qi],blob=VID.mem.get(q.vid);if(!blob){reveal();return}
+    if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(blob);vEl.src=vurl;
+    $('#vcap').textContent=`正解は ${q.a+1}「${q.ch[q.a]}」`;$('#vbox').classList.remove('hide');
+    vEl.currentTime=0;vEl.play().catch(()=>{})}
+  function stopVideo(){vEl.pause();vEl.removeAttribute('src');vEl.load();if(vurl){URL.revokeObjectURL(vurl);vurl=null}$('#vbox').classList.add('hide')}
+  function afterVideo(){if(H.phase!=='video')return;stopVideo();reveal()}
+  vEl.addEventListener('ended',afterVideo);
+  $('#vskip').addEventListener('click',afterVideo);
+  $('#vreplay').addEventListener('click',()=>{vEl.currentTime=0;vEl.play().catch(()=>{})});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&H.phase==='video')afterVideo()});
+  function startReveal(){const q=H.qs[H.qi];if(q.vid&&VID.mem.has(q.vid)){H.phase='video';push();playVideo()}else reveal()}
   $('#imgin').addEventListener('change',async e=>{
     for(const f of e.target.files){try{IMG.put(f.name,await shrink(f))}catch(err){$('#imgmsg').textContent=f.name+'：'+err.message}}
     e.target.value='';renderImgs();render();
@@ -362,9 +407,9 @@ function startHost(){
 
   /* --- 進行 --- */
   const clearTimers=()=>{H.timers.forEach(clearTimeout);H.timers=[];cancelAnimationFrame(H.raf)};
-  function resetGame(){clearTimers();Object.assign(H,{qi:-1,phase:'lobby',qid:null,answers:{},rank:[],dist:[0,0,0,0]});
+  function resetGame(){clearTimers();stopVideo();Object.assign(H,{qi:-1,phase:'lobby',qid:null,answers:{},rank:[],dist:[0,0,0,0]});
     H.mem.forEach(m=>Object.assign(m,{pts:0,cor:0,time:0,last:null}));push()}
-  function ask(){clearTimers();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);push()}
+  function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);push()}
   function openQ(){
     H.phase='open';H.openAt=performance.now();push();
     H.timers.push(setTimeout(closeQ,H.lim*1000+400));
@@ -393,6 +438,7 @@ function startHost(){
     const q=H.qs[H.qi],ph=H.phase;
     st={phase:ph,qid:H.qid,n:H.qi+1,of:H.qs.length,lim:H.lim,cnt:Object.keys(H.answers).length};
     if(q&&ph!=='lobby'&&ph!=='end'&&ph!=='teams'){st.q=q.q;if(ph!=='ask')st.ch=q.ch;if(q.img&&IMG.mem.has(q.img))st.img=q.img}
+    if(ph==='video')st.a=q.a;
     if(ph==='reveal'){st.a=q.a;st.rank=H.rank.slice(0,5);st.rp=H.rank.map(r=>r.k)}
     if(ph==='teams'||ph==='end')st.teams=teams.map(({t,m,sc})=>({t,m,sc}));
     if(ph==='end')st.mvp=indiv.slice(0,3).map(m=>({n:m.n,t:m.t,pts:m.pts}));
@@ -407,21 +453,22 @@ function startHost(){
     const ps=players();$('#pcount').textContent=ps.length;$('#pempty').classList.toggle('hide',ps.length>0);
     $('#plist').innerHTML=ps.map(p=>`<li class="${H.answers[p.key]&&(H.phase==='open'||H.phase==='closed')?'done':''}"><i>${p.t}番</i>${esc(p.n)}</li>`).join('');
   }
-  let lastRes=null;
+  let lastRes=null,res0='';
   function render(){
     const q=H.qs[H.qi],ph=H.phase,n=Object.keys(H.answers).length,last=H.qi>=H.qs.length-1;
     $('#hqn').textContent=ph==='lobby'?'スタンバイ':ph==='end'?'結果発表':ph==='teams'?'チーム順位 中間発表':`第${H.qi+1}問`;
     $('#hstat').textContent=ph==='lobby'?`全${H.qs.length}問・制限${H.lim}秒・${H.rule.nt}テーブル`:ph==='end'||ph==='teams'?`${H.qi+1}問終了時点`:`${H.qi+1} / ${H.qs.length}　回答 ${n}人`;
     $('#hq').textContent=ph==='lobby'?'参加者がそろったら「第1問を出す」を押してください。':ph==='end'?'全問終了！ 優勝はどのテーブル？':ph==='teams'?'いまのチーム順位は…':q.q;
     const qimg=q&&q.img&&!['lobby','end','teams'].includes(ph)?IMG.mem.get(q.img):null,hi=$('#hqimg');
+    if(ph==='video')res0='<p class="pmsg">動画を再生中… 終わるとランキングの発表に進みます</p>';
     hi.classList.toggle('hide',!qimg);if(qimg&&hi.getAttribute('src')!==qimg)hi.src=qimg;
-    $('#hch').innerHTML=q&&(ph==='open'||ph==='closed'||ph==='reveal')?choicesHTML(q.ch,ph==='reveal'?{a:q.a,dist:H.dist}:{}):'';
+    $('#hch').innerHTML=q&&['open','closed','video','reveal'].includes(ph)?choicesHTML(q.ch,ph==='reveal'||ph==='video'?{a:q.a,dist:ph==='reveal'?H.dist:null}:{}):'';
     if(ph!=='open')$('#hbar').style.width=ph==='ask'||ph==='lobby'?'100%':'0';
     const btn=(id,t,pri)=>`<button id="${id}" class="${pri?'pri':''}">${t}</button>`;
     const nextQ=last?btn('b-fin','最終結果へ',1):btn('b-ask',`第${H.qi+2}問を出す`,1);
     $('#hctrl').innerHTML=({lobby:btn('b-ask','第1問を出す',1),ask:btn('b-open','回答スタート',1),open:btn('b-close','締め切る',1),closed:btn('b-rev','正解発表',1),
-      reveal:nextQ+(last?'':btn('b-teams','チーム順位を中間発表')),teams:nextQ,end:btn('b-reset','もう一度最初から',1)})[ph]+(ph!=='lobby'&&ph!=='end'?btn('b-reset','最初からやり直す'):'');
-    let res='';
+      video:btn('b-vskip','ランキングへ',1),reveal:nextQ+(last?'':btn('b-teams','チーム順位を中間発表')),teams:nextQ,end:btn('b-reset','もう一度最初から',1)})[ph]+(ph!=='lobby'&&ph!=='end'?btn('b-reset','最初からやり直す'):'');
+    let res=res0;res0='';
     if(ph==='reveal')res=`<div class="rhead"><h3>正解は ${q.a+1}「${esc(q.ch[q.a])}」</h3><span class="muted">正解 ${H.rank.length}人 / 回答 ${n}人</span></div>`+(H.rank.length?`<ol class="rank up">${rankHTML(H.rank.slice(0,20),null,Math.min(20,H.rank.length))}</ol>`:'<p class="pmsg">正解者なし！</p>');
     if(ph==='teams')res=teams.length?`<ol class="rank trank slow">${teamHTML(teams,null,true)}</ol>`:'<p class="pmsg">まだ参加者がいません</p>';
     if(ph==='end')res=(teams.length?`<div class="rhead"><h3>チーム順位</h3><span class="muted">${{avg:'一人あたりの平均点',sum:'合計点',top:`上位${H.rule.top}人の合計点`}[H.rule.mode]}</span></div><ol class="rank trank slow">${teamHTML(teams,null,true)}</ol>`:'<p class="pmsg">参加者がいませんでした</p>')+
@@ -437,13 +484,13 @@ function startHost(){
     renderPlist();
   }
   $('#hctrl').addEventListener('click',e=>{const id=e.target.closest('button')?.id;
-    ({'b-ask':ask,'b-open':openQ,'b-close':closeQ,'b-rev':reveal,'b-teams':showTeams,'b-fin':finish,'b-reset':resetGame})[id]?.()});
+    ({'b-ask':ask,'b-open':openQ,'b-close':closeQ,'b-rev':startReveal,'b-vskip':afterVideo,'b-teams':showTeams,'b-fin':finish,'b-reset':resetGame})[id]?.()});
   $('#qsave').addEventListener('click',()=>{
     const qs=parseQs($('#qtext').value);
     if(!qs.length){$('#qmsg').textContent='問題が読み取れません。「|」で6つに区切ってください。';return}
     H.qs=qs;H.lim=Math.min(60,Math.max(3,parseInt($('#lim').value,10)||10));
     LS.set('quiz.qs',$('#qtext').value);LS.set('quiz.lim',H.lim);
-    $('#qmsg').textContent=qs.length+'問を読み込みました';resetGame();renderImgs();
+    $('#qmsg').textContent=qs.length+'問を読み込みました';resetGame();renderImgs();renderVids();
   });
   $('#addbot').addEventListener('click',()=>{const names=['テスト太郎','CPUはなこ','ロボ次郎','ゲスト三郎','AIさくら','早押しマン','のんびり君'];
     for(let i=0;i<5;i++){const k=H.bots.length,n=names[k%names.length]+(k>=names.length?k:''),t=1+Math.floor(Math.random()*H.rule.nt),key=t+'|'+n;
@@ -522,6 +569,9 @@ function startPlayer(){
         (me?`<p class="pmsg">${me.c+1}番で回答！<small>${sec(me.ms)}　正解発表を待っています</small></p>`:
          st.phase==='closed'?'<p class="pmsg">締め切りました<small>今回は回答なし</small></p>':`<div class="pch" id="pch">${choicesHTML(st.ch||[],{tag:'button'})}</div>`);
       if(st.phase==='open'&&!me)tick();return}
+    if(st.phase==='video'){const me=P.my,ok=me&&me.c===st.a;
+      v.innerHTML=head+(!me?'<p class="pmsg">未回答</p>':ok?'<p class="pmsg okc"><span class="big">正解！</span><small>順位はこのあと発表</small></p>':`<p class="pmsg ngc"><span class="big">ざんねん</span><small>あなたの答え：${me.c+1}</small></p>`)+
+        `<div class="pq">正解：${st.a+1}「${esc((st.ch||[])[st.a])}」</div><p class="pmsg"><small>スクリーンの動画を見てね</small></p>`;return}
     if(st.phase==='reveal'){
       const me=P.my,i=me?(st.rp||[]).indexOf(P.me):-1,ok=me&&me.c===st.a,pts=P.info&&P.info.last;
       if(P.revealQ!==st.qid){P.revealQ=st.qid;P.revealAt=performance.now()}
