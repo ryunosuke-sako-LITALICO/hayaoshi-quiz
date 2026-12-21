@@ -318,7 +318,7 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
 
 <div class="vbox hide" id="vbox" role="dialog" aria-label="正解の動画">
   <video id="vid" playsinline preload="auto"></video>
-  <div class="vbar"><p id="vcap"></p><button id="vreplay">もう一度再生</button><button class="pri" id="vskip">ランキングへ</button></div>
+  <div class="vbar"><p id="vcap"></p><button id="vreplay">もう一度再生</button><button class="pri" id="vskip">正解発表へ</button></div>
 </div>
 
 <div class="sheet hide" id="sheet">
@@ -497,15 +497,15 @@ function startHost(){
   const vEl=$('#vid');
   function playVideo(){const q=H.qs[H.qi],blob=VID.mem.get(q.vid);if(!blob){reveal();return}
     if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(blob);vEl.src=vurl;
-    $('#vcap').textContent=`正解は ${q.a+1}「${q.ch[q.a]}」`;$('#vbox').classList.remove('hide');
+    $('#vcap').textContent='正解は、動画のあとで発表します';$('#vbox').classList.remove('hide');
     vEl.currentTime=0;vEl.play().catch(()=>{})}
   function stopVideo(){vEl.pause();vEl.removeAttribute('src');vEl.load();if(vurl){URL.revokeObjectURL(vurl);vurl=null}$('#vbox').classList.add('hide')}
-  function afterVideo(){if(H.phase!=='video')return;stopVideo();reveal()}
+  function afterVideo(){if(H.phase!=='video')return;stopVideo();SE.play('correct');reveal()}
   vEl.addEventListener('ended',afterVideo);
   $('#vskip').addEventListener('click',afterVideo);
   $('#vreplay').addEventListener('click',()=>{vEl.currentTime=0;vEl.play().catch(()=>{})});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&H.phase==='video')afterVideo()});
-  function startReveal(){const q=H.qs[H.qi];SE.play('correct');if(q.vid&&VID.mem.has(q.vid)){H.phase='video';push();setTimeout(playVideo,700)}else reveal()}
+  function startReveal(){const q=H.qs[H.qi];if(q.vid&&VID.mem.has(q.vid)){H.phase='video';push();setTimeout(playVideo,300)}else{SE.play('correct');reveal()}}
   $('#imgin').addEventListener('change',async e=>{
     for(const f of e.target.files){try{IMG.put(f.name,await shrink(f))}catch(err){$('#imgmsg').textContent=f.name+'：'+err.message}}
     e.target.value='';renderImgs();renderEditor();render();
@@ -657,14 +657,13 @@ function startHost(){
   function showTeams(){H.phase='teams';push();teamSE()}
   function finish(){clearTimers();H.phase='end';push();teamSE()}
 
-  /* 正解発表（動画中も含む）では、正解の画像があればそちらを出す */
-  const shownImg=(q,ph)=>{const a=(ph==='reveal'||ph==='video')&&q.aimg&&IMG.mem.has(q.aimg)?q.aimg:q.img;return a&&IMG.mem.has(a)?a:''};
+  /* 正解発表では、正解の画像があればそちらを出す（動画の再生中はまだ出さない） */
+  const shownImg=(q,ph)=>{const a=ph==='reveal'&&q.aimg&&IMG.mem.has(q.aimg)?q.aimg:q.img;return a&&IMG.mem.has(a)?a:''};
   function push(){
     compute();
     const q=H.qs[H.qi],ph=H.phase;
     st={phase:ph,qid:H.qid,n:H.qi+1,of:H.qs.length,lim:H.lim,cnt:Object.keys(H.answers).length,skin:H.skin,se:SE.on};
     if(q&&ph!=='lobby'&&ph!=='end'&&ph!=='teams'){st.q=q.q;if(ph!=='ask')st.ch=q.ch;const im=shownImg(q,ph);if(im){st.img=im;st.ik=st.qid+'|'+im;if(im!==q.img||ph==='reveal'&&im===q.aimg)st.ai=1}}
-    if(ph==='video')st.a=q.a;
     if(ph==='reveal'){st.a=q.a;st.rank=H.rank.slice(0,5);st.rp=H.rank.map(r=>r.k)}
     if(ph==='teams'||ph==='end')st.teams=teams.map(({t,m,sc})=>({t,m,sc}));
     if(ph==='end')st.mvp=indiv.slice(0,3).map(m=>({n:m.n,t:m.t,pts:m.pts}));
@@ -691,14 +690,14 @@ function startHost(){
     $('#hstat').textContent=ph==='lobby'?`全${H.qs.length}問・制限${H.lim}秒・${H.rule.nt}テーブル`:ph==='end'||ph==='teams'?`${H.qi+1}問終了時点`:`${H.qi+1} / ${H.qs.length}　回答 ${n}人`;
     $('#hq').textContent=ph==='lobby'?'参加者がそろったら「第1問を出す」を押してください。':ph==='end'?'全問終了！ 優勝はどのテーブル？':ph==='teams'?'いまのチーム順位は…':q.q;
     const qimg=q&&!['lobby','end','teams'].includes(ph)&&shownImg(q,ph)?IMG.mem.get(shownImg(q,ph)):null,hi=$('#hqimg');
-    if(ph==='video')res0='<p class="pmsg">動画を再生中… 終わるとランキングの発表に進みます</p>';
+    if(ph==='video')res0='<p class="pmsg">動画を再生中… 終わると正解とランキングの発表に進みます</p>';
     hi.classList.toggle('hide',!qimg);if(qimg&&hi.getAttribute('src')!==qimg)hi.src=qimg;
-    $('#hch').innerHTML=q&&['open','closed','video','reveal'].includes(ph)?choicesHTML(q.ch,ph==='reveal'||ph==='video'?{a:q.a,dist:ph==='reveal'?H.dist:null}:{}):'';
+    $('#hch').innerHTML=q&&['open','closed','video','reveal'].includes(ph)?choicesHTML(q.ch,ph==='reveal'?{a:q.a,dist:H.dist}:{}):'';
     if(ph!=='open')$('#hbar').style.width=ph==='ask'||ph==='lobby'?'100%':'0';
     const btn=(id,t,pri)=>`<button id="${id}" class="${pri?'pri':''}">${t}</button>`;
     const nextQ=last?btn('b-fin','最終結果へ',1):btn('b-ask',`第${H.qi+2}問を出す`,1);
     $('#hctrl').innerHTML=({lobby:btn('b-ask','第1問を出す',1),ask:btn('b-open','回答スタート',1),open:btn('b-close','締め切る',1),closed:btn('b-rev','正解発表',1),
-      video:btn('b-vskip','ランキングへ',1),reveal:nextQ+(last?'':btn('b-teams','チーム順位を中間発表')),teams:nextQ,end:btn('b-reset','もう一度最初から',1)})[ph]+(ph!=='lobby'&&ph!=='end'?btn('b-reset','最初からやり直す'):'');
+      video:btn('b-vskip','正解発表へ',1),reveal:nextQ+(last?'':btn('b-teams','チーム順位を中間発表')),teams:nextQ,end:btn('b-reset','もう一度最初から',1)})[ph]+(ph!=='lobby'&&ph!=='end'?btn('b-reset','最初からやり直す'):'');
     let res=res0;res0='';
     if(ph==='reveal')res=`<div class="rhead"><h3>正解は ${q.a+1}「${esc(q.ch[q.a])}」</h3><span class="muted">正解 ${H.rank.length}人 / 回答 ${n}人</span></div>`+(H.rank.length?`<ol class="rank up">${rankHTML(H.rank.slice(0,20),null,Math.min(20,H.rank.length))}</ol>`:'<p class="pmsg">正解者なし！</p>');
     if(ph==='teams')res=teams.length?`<ol class="rank trank slow">${teamHTML(teams,null,true)}</ol>`:'<p class="pmsg">まだ参加者がいません</p>';
@@ -894,9 +893,8 @@ function startPlayer(){
         (me?`<p class="pmsg">${me.c+1}番で回答！<small>${sec(me.ms)}　正解発表を待っています</small></p>`:
          st.phase==='closed'?'<p class="pmsg">締め切りました<small>今回は回答なし</small></p>':`<div class="pch" id="pch">${choicesHTML(st.ch||[],{tag:'button'})}</div>`);
       if(st.phase==='open'&&!me)tick();return}
-    if(st.phase==='video'){const me=P.my,ok=me&&me.c===st.a;
-      v.innerHTML=head+(!me?'<p class="pmsg">未回答</p>':ok?'<p class="pmsg okc"><span class="big">正解！</span><small>順位はこのあと発表</small></p>':`<p class="pmsg ngc"><span class="big">ざんねん</span><small>あなたの答え：${me.c+1}</small></p>`)+
-        `<div class="pq">正解：${st.a+1}「${esc((st.ch||[])[st.a])}」</div><p class="pmsg"><small>スクリーンの動画を見てね</small></p>`;return}
+    if(st.phase==='video'){const me=P.my;
+      v.innerHTML=head+`<div class="pq">${esc(st.q)}</div>`+`<p class="pmsg">スクリーンの動画を見てね<small>${me?`あなたの答え：${me.c+1}　`:''}正解は動画のあとで発表</small></p>`;return}
     if(st.phase==='reveal'){
       const me=P.my,i=me?(st.rp||[]).indexOf(P.me):-1,ok=me&&me.c===st.a,pts=P.info&&P.info.last;
       if(P.revealQ!==st.qid){P.revealQ=st.qid;P.revealAt=performance.now()}
