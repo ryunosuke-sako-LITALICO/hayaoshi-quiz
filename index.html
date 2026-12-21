@@ -126,6 +126,11 @@ details summary{cursor:pointer;font-weight:800;min-height:32px}
 /* クイズ画面と準備・設定画面 */
 .viewsel{border-width:2px;min-width:0}.viewsel button{padding:4px 14px;min-height:38px;white-space:nowrap}
 #host[data-view=quiz] .side>.box:not(#tbox):not(#ibox){display:none}
+/* 途中の順位を隠すとき：クイズ画面から順位表をしまって、問題を横いっぱいに */
+#host[data-board=hide][data-view=quiz] .side,#host[data-board=hide][data-view=quiz] .lside{display:none}
+#host[data-board=hide][data-view=quiz] .host{grid-template-columns:minmax(0,1fr)}
+html[data-skin=edu] #host[data-board=hide][data-view=quiz] .host{grid-template-columns:minmax(0,1fr)}
+html[data-skin=edu] #host[data-board=hide][data-view=quiz] .host>section{padding:24px max(4vw,28px)}
 #host[data-view=setup] .host>section,#host[data-view=setup] .lside,#host[data-view=setup] #tbox,#host[data-view=setup] #ibox{display:none}
 #host[data-view=setup] .host{grid-template-columns:minmax(0,1fr)}
 #host[data-view=setup] .side{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-items:start}
@@ -278,6 +283,9 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
     <div class="box" id="fxbox"><h2>演出</h2>
       <p class="muted" style="margin:0 0 6px">デザイン（参加者のスマホも切り替わります）</p>
       <div class="seg" id="skinsel"><button data-skin="std" aria-pressed="true">標準</button><button data-skin="edu" aria-pressed="false">教育ソフト風</button></div>
+      <div class="row"><label for="boardsel" style="font-weight:800">途中の順位</label><select id="boardsel" style="font-size:15px;border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:inherit">
+        <option value="mid">中間発表のときだけ見せる</option><option value="last3">最後の3問は伏せる</option><option value="always">いつでも見せる</option></select></div>
+      <p class="muted" style="margin:4px 0 0">隠しているあいだは、クイズ画面の順位表と、スマホの「テーブルはいま○位」を出しません（自分の合計点は出ます）。</p>
       <div class="row"><label class="chk"><input type="checkbox" id="seon">効果音（SE）</label><input id="sevol" type="range" min="0" max="1" step="0.05" aria-label="効果音の音量" style="width:120px;padding:0;border:0"><button id="setest" style="min-height:36px;padding:4px 12px;font-size:14px">試しに鳴らす</button></div>
     </div>
     <div class="box"><h2>参加はこちら</h2>
@@ -502,6 +510,8 @@ function startHost(){
   paintSkin();
   $('#skinsel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;H.skin=b.dataset.skin;LS.set('quiz.skin',H.skin);setSkin(H.skin);paintSkin();push()});
   $('#seon').checked=SE.on;$('#sevol').value=SE.vol;
+  H.board=LS.get('quiz.board','mid');$('#boardsel').value=H.board;
+  $('#boardsel').addEventListener('change',e=>{H.board=e.target.value;LS.set('quiz.board',H.board);push()});
   $('#seon').addEventListener('change',e=>{SE.on=e.target.checked;LS.set('quiz.se',SE.on);if(SE.on)SE.play('ask');push()});
   $('#sevol').addEventListener('input',e=>{SE.vol=+e.target.value;LS.set('quiz.vol',SE.vol)});
   $('#setest').addEventListener('click',()=>{SE.ac();SE.play('correct');setTimeout(()=>SE.play('fanfare'),900)});
@@ -712,7 +722,7 @@ function startHost(){
   function push(){
     compute();
     const q=H.qs[H.qi],ph=H.phase;
-    st={phase:ph,qid:H.qid,n:H.qi+1,of:H.qs.length,lim:H.lim,cnt:Object.keys(H.answers).length,skin:H.skin,se:SE.on};
+    st={phase:ph,qid:H.qid,n:H.qi+1,of:H.qs.length,lim:H.lim,cnt:Object.keys(H.answers).length,skin:H.skin,se:SE.on,board:boardVisible()};
     if(q&&ph!=='lobby'&&ph!=='end'&&ph!=='teams'){st.q=q.q;if(ph!=='ask')st.ch=q.ch;const im=shownImg(q,ph);if(im){st.img=im;st.ik=st.qid+'|'+im;if(im!==q.img||ph==='reveal'&&im===q.aimg)st.ai=1}}
     if(ph==='reveal'){st.a=q.a;st.rank=H.rank.slice(0,5);st.rp=H.rank.map(r=>r.k)}
     if(ph==='teams'||ph==='end')st.teams=teams.map(({t,m,sc})=>({t,m,sc}));
@@ -736,7 +746,11 @@ function startHost(){
   $('#zbox').addEventListener('click',()=>zoom(false));
   document.addEventListener('keydown',e=>{if(e.key==='Escape')zoom(false)});
   let lastRes=null,res0='';
+  /* 途中の順位を見せるか：中間発表と最後の発表ではいつでも見せる */
+  function boardVisible(){const ph=H.phase;if(ph==='teams'||ph==='end'||H.board==='always')return true;
+    if(H.board==='last3')return H.qi<H.qs.length-3;return false}
   function render(){
+    $('#host').dataset.board=boardVisible()?'show':'hide';
     const q=H.qs[H.qi],ph=H.phase,n=Object.keys(H.answers).length,last=H.qi>=H.qs.length-1;
     $('#crumb').textContent=ph==='lobby'?`全${H.qs.length}問 ＞ スタンバイ`:ph==='end'?`全${H.qs.length}問 ＞ 結果発表`:ph==='teams'?`全${H.qs.length}問 ＞ チーム順位`:`全${H.qs.length}問 ＞ 第${H.qi+1}問`;
     $('#qlabel').textContent=['lobby','end','teams'].includes(ph)?'':`第${H.qi+1}問`;
@@ -938,7 +952,7 @@ function startPlayer(){
   function tick(){cancelAnimationFrame(P.raf);const bar=$('#pbar');if(!bar||!P.st||P.st.phase!=='open')return;
     const left=Math.max(0,1-(performance.now()-P.t0)/(P.st.lim*1000));bar.style.width=(left*100)+'%';if(left>0)P.raf=requestAnimationFrame(tick)}
   let lastKey='';
-  function myLine(){const m=P.info;if(!m)return '';return `<p class="muted" style="text-align:center;margin:0">あなたの合計 <b>${m.total}点</b>${m.trank?`　${esc(tname(m.t))}は いま <b>${m.trank}位</b>（${fmt(m.tsc)}点）`:''}</p>`}
+  function myLine(){const m=P.info;if(!m)return '';const show=P.st&&(P.st.board!==false||P.st.phase==='teams'||P.st.phase==='end');return `<p class="muted" style="text-align:center;margin:0">あなたの合計 <b>${m.total}点</b>${show&&m.trank?`　${esc(tname(m.t))}は いま <b>${m.trank}位</b>（${fmt(m.tsc)}点）`:''}</p>`}
   function render(){
     const st=P.st,v=$('#pview');
     const key=JSON.stringify([st&&st.phase,st&&st.qid,P.my,st&&st.rp&&st.rp.length,P.info,P.img&&P.img.qid,st&&st.ik]);
