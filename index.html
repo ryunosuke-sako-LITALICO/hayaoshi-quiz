@@ -100,7 +100,7 @@ details summary{cursor:pointer;font-weight:800;min-height:32px}
 #pview .drumline{top:120px;font-size:34px}
 @keyframes dIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
 @keyframes dOut{to{opacity:0;transform:scale(1.15)}}
-.rank.final li:first-child{animation:win 1.1s cubic-bezier(.2,1.4,.4,1) both;font-size:1.25em;box-shadow:0 0 0 4px var(--gold),0 0 40px color-mix(in srgb,var(--gold) 60%,transparent)}
+.rank.final li{position:relative}.rank.final li:first-child{z-index:2;animation:win 1.1s cubic-bezier(.2,1.4,.4,1) both;font-size:1.25em;box-shadow:0 0 0 4px var(--gold),0 0 40px color-mix(in srgb,var(--gold) 60%,transparent)}
 @keyframes win{0%{opacity:0;transform:scale(.4) rotate(-4deg)}60%{opacity:1;transform:scale(1.08) rotate(1deg)}100%{transform:scale(1)}}
 .rank.final li:nth-child(2),.rank.final li:nth-child(3){animation-duration:.7s}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:12}
@@ -460,8 +460,10 @@ const finalEnd=L=>L?finalDelay(0,L)+1600:0;
 const midDelay=(i,L)=>(L-1-i)*450,midEnd=L=>L?midDelay(0,L)+900:0;
 /* mode：false＝上から素早く、true/'mid'＝中間発表、'final'＝最後の発表。off：描き直したときに経過した時間 */
 function teamHTML(list,myT,mode,off=0){const L=list.length;return list.map((r,i)=>`<li class="${r.t===myT?'me':''}" style="animation-delay:${mode==='final'?Math.round(finalDelay(i,L)-off):mode?Math.round(midDelay(i,L)-off):Math.min(i,12)*90}ms"><span class="pos">${i+1}</span><span class="nm">${esc(tname(r.t))}<small>${r.m}人</small></span><span class="tm">${fmt(r.sc)}点</span></li>`).join('')}
+/* 紙吹雪の並びは固定の疑似乱数で作る（描き直しても同じ中身になるので、発表がやり直しにならない） */
+const rnd=(i,k)=>{const x=Math.sin(i*12.9898+k*78.233)*43758.5453;return x-Math.floor(x)};
 function confettiHTML(delay,n=60){const C=['#e0353a','#2f6fde','#18985a','#f2b705','#ff8fb1','#7cf3ff'];let h='';
-  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;background:${C[i%C.length]};--t:${(2.6+Math.random()*2.2).toFixed(2)}s;animation-delay:${Math.round(delay+Math.random()*900)}ms;width:${8+Math.round(Math.random()*6)}px;height:${12+Math.round(Math.random()*10)}px"></i>`;
+  for(let i=0;i<n;i++)h+=`<i style="left:${(rnd(i,1)*100).toFixed(1)}%;background:${C[i%C.length]};--t:${(2.6+rnd(i,2)*2.2).toFixed(2)}s;animation-delay:${Math.round(delay+rnd(i,3)*900)}ms;width:${8+Math.round(rnd(i,4)*6)}px;height:${12+Math.round(rnd(i,5)*10)}px"></i>`;
   return `<div class="confetti" aria-hidden="true">${h}</div>`}
 const drumHTML=(L,off=0)=>L>1?`<p class="drumline" style="animation-delay:${Math.round(finalDelay(1,L)+900-off)}ms,${Math.round(finalDelay(0,L)-off)}ms">第1位は…</p>`:'';
 function choicesHTML(ch,{a=null,dist=null,tag='div'}={}){return ch.map((t,i)=>{
@@ -667,6 +669,7 @@ function startHost(){
   function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);window.scrollTo({top:0,behavior:'smooth'});push();SE.play('ask')}
   function openQ(){
     H.phase='open';H.openAt=performance.now();push();SE.play('start');
+    requestAnimationFrame(()=>{const el=$('#hch');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})});
     H.timers.push(setTimeout(closeQ,H.lim*1000+400));
     for(const k of [3,2,1])if(H.lim>k)H.timers.push(setTimeout(()=>{if(H.phase==='open')SE.play('tick')},(H.lim-k)*1000));
     const q=H.qs[H.qi];
