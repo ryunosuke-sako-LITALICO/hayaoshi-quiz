@@ -127,10 +127,24 @@ details summary{cursor:pointer;font-weight:800;min-height:32px}
 .viewsel{border-width:2px;min-width:0}.viewsel button{padding:4px 14px;min-height:38px;white-space:nowrap}
 #host[data-view=quiz] .side>.box:not(#tbox):not(#ibox){display:none}
 /* 途中の順位を隠すとき：クイズ画面から順位表をしまって、問題を横いっぱいに */
-#host[data-board=hide][data-view=quiz] .side,#host[data-board=hide][data-view=quiz] .lside{display:none}
-#host[data-board=hide][data-view=quiz] .host{grid-template-columns:minmax(0,1fr)}
-html[data-skin=edu] #host[data-board=hide][data-view=quiz] .host{grid-template-columns:minmax(0,1fr)}
-html[data-skin=edu] #host[data-board=hide][data-view=quiz] .host>section{padding:24px max(4vw,28px)}
+#host[data-board=hide][data-view=quiz] .side{display:none}
+#abox{display:none}
+/* 教育ソフト風：順位を隠しているあいだは、左の帯にリアルタイムの回答状況を出す */
+html[data-skin=edu] #host[data-board=hide][data-view=quiz] .lside #tbox{display:none}
+html[data-skin=edu] #host[data-board=hide][data-view=quiz] #abox{display:block;color:#fff}
+#abox h2{margin:0;padding:18px 20px 4px;font-size:17px}
+#abox .atot{margin:0;padding:0 20px 12px;font-size:15px;color:#98b9ea}
+#abox .atot b{font-size:40px;color:#fff;font-variant-numeric:tabular-nums;margin-inline-end:2px}
+#alist{list-style:none;margin:0;padding:0 16px 16px}
+#alist li{padding:12px 4px;border-top:1px solid rgba(255,255,255,.12)}
+#alist .ah{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:800;font-size:15px}
+#alist .ah span{color:#98b9ea;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#alist .dots{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#alist .dots i{width:14px;height:14px;border-radius:50%;border:2px solid #6f86ad;transition:background .2s,border-color .2s,transform .2s}
+#alist .dots i.on{background:var(--yel);border-color:var(--yel);transform:scale(1.15)}
+#alist li.full .ah span{color:var(--yel)}
+html:not([data-skin=edu]) #host[data-board=hide][data-view=quiz] .host{grid-template-columns:minmax(0,1fr)}
+
 #host[data-view=setup] .host>section,#host[data-view=setup] .lside,#host[data-view=setup] #tbox,#host[data-view=setup] #ibox{display:none}
 #host[data-view=setup] .host{grid-template-columns:minmax(0,1fr)}
 #host[data-view=setup] .side{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));align-items:start}
@@ -264,7 +278,7 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
 <div class="crumb edu-only hide" id="crumb"></div>
 <main class="wrap hide" id="host">
 <div class="host">
-  <nav class="lside edu-only" id="lside" aria-label="チーム順位"></nav>
+  <nav class="lside edu-only" id="lside" aria-label="チーム順位と回答状況"><div id="abox"><h2>回答状況</h2><p class="atot"><b id="anum">0</b> / <span id="aall">0</span>人</p><ul id="alist"></ul></div></nav>
   <section>
     <div class="qhead"><span class="qn" id="hqn">スタンバイ</span><span class="qs" id="hstat"></span></div>
     <div class="qpanel"><span class="qlabel edu-only" id="qlabel"></span><p id="hq">参加者がそろったら「第1問を出す」を押してください。</p><img id="hqimg" class="hide" alt="" title="クリックで拡大"></div>
@@ -737,6 +751,11 @@ function startHost(){
     $('#pendfloat').classList.toggle('hide',!pend.length||$('#host').dataset.view==='setup');$('#pftext').textContent=`入室の許可待ち ${pend.length}人`;
     $('#pend').innerHTML=pend.map(([id,c])=>`<li><span>${esc(c.t)}番　${esc(c.nick)}</span><button class="pri" data-a="ok" data-id="${esc(id)}">許可</button><button data-a="ng" data-id="${esc(id)}">断る</button></li>`).join('');
     const ps=players();$('#pcount').textContent=ps.length;$('#ljcount').textContent=`いま ${ps.length}人が参加中`;$('#pempty').classList.toggle('hide',ps.length>0);
+    const live=H.phase==='open'||H.phase==='closed'||H.phase==='video'||H.phase==='reveal',byT=new Map();
+    ps.forEach(p=>{if(!byT.has(p.t))byT.set(p.t,[]);byT.get(p.t).push(live&&!!H.answers[p.key])});
+    const done=live?ps.filter(p=>H.answers[p.key]).length:0;$('#anum').textContent=done;$('#aall').textContent=ps.length;
+    $('#alist').innerHTML=[...byT.entries()].sort((a,b)=>a[0]-b[0]).map(([t,a])=>{const n=a.filter(Boolean).length,full=n===a.length&&n>0;
+      return `<li class="${full?'full':''}"><div class="ah">${esc(tname(t))}<span>${full?'全員回答':`${n} / ${a.length}`}</span></div><div class="dots">${a.slice().sort((x,y)=>y-x).map(x=>`<i class="${x?'on':''}"></i>`).join('')}</div></li>`}).join('');
     $('#plist').innerHTML=ps.map(p=>`<li class="${H.answers[p.key]&&(H.phase==='open'||H.phase==='closed')?'done':''}"><i>${p.t}番</i>${esc(p.n)}</li>`).join('');
   }
   /* 画像：横長（幅が高さの1.5倍以上）は問題文の下に大きく、クリックで全画面 */
