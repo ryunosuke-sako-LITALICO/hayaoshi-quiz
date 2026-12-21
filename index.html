@@ -32,6 +32,10 @@ input,textarea{font-size:16px;border:2px solid var(--line);border-radius:10px;pa
 .qpanel{background:var(--pan);color:#fff;border-radius:20px;padding:clamp(22px,3.5vw,44px);min-height:170px;display:flex;align-items:center;box-shadow:0 8px 0 light-dark(#d9dbe1,#000)}
 .qpanel p{margin:0;font-size:clamp(24px,3.4vw,44px);font-weight:800;line-height:1.3;text-wrap:balance;flex:1}
 .qpanel{gap:28px}.qpanel img{flex:none;max-width:45%;max-height:300px;border-radius:12px;background:#fff;object-fit:contain}
+.qpanel img{cursor:zoom-in}
+.qpanel.wide{flex-direction:column;align-items:center;gap:18px}.qpanel.wide img{order:1;max-width:100%;max-height:min(36vh,440px)}.qpanel.wide p{order:2;flex:none;align-self:stretch}
+html[data-skin=edu] .qpanel.wide{flex-wrap:nowrap}html[data-skin=edu] .qpanel.wide .qlabel{flex-basis:auto;align-self:flex-start;margin-bottom:-6px}
+.zbox{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:2vmin;cursor:zoom-out}.zbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff}
 .pimg{display:block;width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#fff;margin-bottom:10px}
 .vbox{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column}.vbox video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
 .vbar{display:flex;align-items:center;gap:12px;padding:14px 24px;color:#fff}.vbar p{margin:0;margin-inline-end:auto;font-size:clamp(18px,2.4vw,28px);font-weight:800}.vbar button{border-color:#fff;color:#fff;background:transparent}.vbar button.pri{background:#fff;color:#000}
@@ -242,7 +246,7 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
   <nav class="lside edu-only" id="lside" aria-label="チーム順位"></nav>
   <section>
     <div class="qhead"><span class="qn" id="hqn">スタンバイ</span><span class="qs" id="hstat"></span></div>
-    <div class="qpanel"><span class="qlabel edu-only" id="qlabel"></span><p id="hq">参加者がそろったら「第1問を出す」を押してください。</p><img id="hqimg" class="hide" alt=""></div>
+    <div class="qpanel"><span class="qlabel edu-only" id="qlabel"></span><p id="hq">参加者がそろったら「第1問を出す」を押してください。</p><img id="hqimg" class="hide" alt="" title="クリックで拡大"></div>
     <div class="lobbyjoin hide" id="lobbyjoin">
       <div class="lj-qr" id="qr2"></div>
       <div class="lj-txt"><p class="lj-lead">スマホでQRコードを読み取って参加してください</p>
@@ -316,6 +320,7 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
 
 <div class="pendfloat hide" id="pendfloat" role="status"><span id="pftext"></span><button class="pri" id="pfok">全員を許可</button><button id="pfgo">確認する</button></div>
 
+<div class="zbox hide" id="zbox" role="dialog" aria-label="画像を拡大表示中。クリックで閉じます"><img id="zimg" alt=""></div>
 <div class="vbox hide" id="vbox" role="dialog" aria-label="正解の動画">
   <video id="vid" playsinline preload="auto"></video>
   <div class="vbar"><p id="vcap"></p><button id="vreplay">もう一度再生</button><button class="pri" id="vskip">正解発表へ</button></div>
@@ -679,6 +684,12 @@ function startHost(){
     const ps=players();$('#pcount').textContent=ps.length;$('#ljcount').textContent=`いま ${ps.length}人が参加中`;$('#pempty').classList.toggle('hide',ps.length>0);
     $('#plist').innerHTML=ps.map(p=>`<li class="${H.answers[p.key]&&(H.phase==='open'||H.phase==='closed')?'done':''}"><i>${p.t}番</i>${esc(p.n)}</li>`).join('');
   }
+  /* 画像：横長（幅が高さの1.5倍以上）は問題文の上に大きく、クリックで全画面 */
+  function zoom(on){const z=$('#zbox');if(on){$('#zimg').src=$('#hqimg').src}z.classList.toggle('hide',!on)}
+  $('#hqimg').addEventListener('load',e=>{const i=e.target;i.parentElement.classList.toggle('wide',i.naturalWidth>=i.naturalHeight*1.5)});
+  $('#hqimg').addEventListener('click',()=>zoom(true));
+  $('#zbox').addEventListener('click',()=>zoom(false));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')zoom(false)});
   let lastRes=null,res0='';
   function render(){
     const q=H.qs[H.qi],ph=H.phase,n=Object.keys(H.answers).length,last=H.qi>=H.qs.length-1;
@@ -692,6 +703,7 @@ function startHost(){
     const qimg=q&&!['lobby','end','teams'].includes(ph)&&shownImg(q,ph)?IMG.mem.get(shownImg(q,ph)):null,hi=$('#hqimg');
     if(ph==='video')res0='<p class="pmsg">動画を再生中… 終わると正解とランキングの発表に進みます</p>';
     hi.classList.toggle('hide',!qimg);if(qimg&&hi.getAttribute('src')!==qimg)hi.src=qimg;
+    if(!qimg){hi.parentElement.classList.remove('wide');zoom(false)}else if(!$('#zbox').classList.contains('hide'))$('#zimg').src=qimg;
     $('#hch').innerHTML=q&&['open','closed','video','reveal'].includes(ph)?choicesHTML(q.ch,ph==='reveal'?{a:q.a,dist:H.dist}:{}):'';
     if(ph!=='open')$('#hbar').style.width=ph==='ask'||ph==='lobby'?'100%':'0';
     const btn=(id,t,pri)=>`<button id="${id}" class="${pri?'pri':''}">${t}</button>`;
