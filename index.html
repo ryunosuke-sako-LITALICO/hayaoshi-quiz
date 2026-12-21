@@ -409,7 +409,9 @@ function shrink(file,max=1280){return new Promise((res,rej)=>{const u=URL.create
 
 /* r: {k,n,ms,pts} 1問の正解者 */
 /* 正解発表は下の順位から。1位だけ少し間をためる */
-const STEP=600,TAME=1000,LEAD=900;
+/* 正解を3秒見せてからランキングの位置へスクロールし（0.6秒）、そこから下の順位を出し始める */
+const SHOW_ANSWER=3000,SCROLL_TIME=600;
+const STEP=600,TAME=1000,LEAD=SHOW_ANSWER+SCROLL_TIME;
 const revealDelay=(i,n)=>LEAD+(n-1-i)*STEP+(i===0&&n>1?TAME:0);
 
 /* ---------- 効果音：ブラウザで合成（音声ファイルなし） ---------- */
@@ -662,7 +664,7 @@ function startHost(){
   const clearTimers=()=>{H.timers.forEach(clearTimeout);H.timers=[];cancelAnimationFrame(H.raf)};
   function resetGame(){clearTimers();stopVideo();Object.assign(H,{qi:-1,phase:'lobby',qid:null,answers:{},rank:[],dist:[0,0,0,0]});
     H.mem.forEach(m=>Object.assign(m,{pts:0,cor:0,time:0,last:null}));push()}
-  function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);push();SE.play('ask')}
+  function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);window.scrollTo({top:0,behavior:'smooth'});push();SE.play('ask')}
   function openQ(){
     H.phase='open';H.openAt=performance.now();push();SE.play('start');
     H.timers.push(setTimeout(closeQ,H.lim*1000+400));
@@ -683,6 +685,7 @@ function startHost(){
       if(m){m.pts+=pts;m.cor++;m.time+=a.ms;m.last=pts}
       return {k,n:m?m.n:'?',t:m?m.t:0,ms:a.ms,pts}});
     H.phase='reveal';const rn=Math.min(20,H.rank.length);H.revealEnd=rn?performance.now()+revealDelay(0,rn)+1200:0;push();
+    H.timers.push(setTimeout(()=>{if(H.phase!=='reveal')return;const el=$('#hres');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},SHOW_ANSWER));
     SE.rankShow(rn,H.timers);
   }
   /* チーム順位は下から450msずつ。最後（1位）でファンファーレ */
