@@ -90,6 +90,22 @@ details summary{cursor:pointer;font-weight:800;min-height:32px}
 .rank li.me{outline:3px solid var(--c2)}
 .rank.mini li{font-size:15px;padding:6px 10px;grid-template-columns:34px minmax(0,1fr) auto;animation:none}.rank.mini .pos{width:28px;height:28px;font-size:13px}
 @keyframes pop{from{opacity:0;transform:translateY(14px)}}
+#hres,#pview{position:relative}
+/* 結果発表のあいだは、問題の枠と選択肢をしまって順位を大きく */
+.host>section.ann .qpanel,.host>section.ann .tbar,.host>section.ann .choices,.host>section.ann .qhead{display:none}
+.host>section.ann #hres .rhead{margin-top:10px}.host>section.ann #hres .rhead h3{font-size:clamp(28px,3.4vw,44px)}
+.host>section.ann .ctrl{margin-top:0}
+.drumline{position:absolute;left:0;right:0;top:70px;z-index:3;margin:0;text-align:center;font-size:clamp(34px,5vw,64px);font-weight:900;opacity:0;pointer-events:none;
+  text-shadow:0 2px 0 var(--bg),0 0 18px var(--bg);animation:dIn .6s ease forwards,dOut .25s ease forwards}
+#pview .drumline{top:120px;font-size:34px}
+@keyframes dIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes dOut{to{opacity:0;transform:scale(1.15)}}
+.rank.final li:first-child{animation:win 1.1s cubic-bezier(.2,1.4,.4,1) both;font-size:1.25em;box-shadow:0 0 0 4px var(--gold),0 0 40px color-mix(in srgb,var(--gold) 60%,transparent)}
+@keyframes win{0%{opacity:0;transform:scale(.4) rotate(-4deg)}60%{opacity:1;transform:scale(1.08) rotate(1deg)}100%{transform:scale(1)}}
+.rank.final li:nth-child(2),.rank.final li:nth-child(3){animation-duration:.7s}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:12}
+.confetti i{position:absolute;top:-30px;opacity:0;border-radius:2px;animation:fall var(--t) linear forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:1;transform:translateY(115vh) rotate(900deg)}}
 .rank.up li:first-child{animation-name:big;animation-duration:.8s}
 @keyframes big{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.06)}100%{transform:scale(1)}}
 .rhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:26px;flex-wrap:wrap}.rhead h3{margin:0;font-size:clamp(22px,2.6vw,30px)}
@@ -415,6 +431,7 @@ const SE={on:LS.get('quiz.se',true),vol:LS.get('quiz.vol',0.6),ctx:null,nb:null,
       case 'correct':T(1319,0,.4,'sine',.35);T(1047,.32,.9,'sine',.35);break;
       case 'pop':T(660,0,.12,'triangle',.22);T(990,.05,.12,'triangle',.16);break;
       case 'roll':{const d=arg||1;for(let t=0;t<d;t+=.045)this.noise(t,.04,.05+.25*t/d,1800);break}
+      case 'boom':T(110,0,.5,'sine',.4,55);this.noise(0,.25,.2,300);break;
       case 'fanfare':[523,659,784].forEach((f,i)=>T(f,i*.1,.25,'square',.08));[523,659,784,1047].forEach(f=>T(f,.32,1.3,'triangle',.18));this.noise(.32,.9,.16,5000);break;
       case 'blip':T(1600,0,.05,'sine',.06);break;
       case 'tap':T(900,0,.06,'sine',.12);break;
@@ -432,7 +449,19 @@ const setSkin=k=>{const edu=k==='edu';document.documentElement.dataset.skin=edu?
 /* off: 描き直したときに、すでに経過した時間（演出をやり直さないため） */
 function rankHTML(list,meKey,up,off=0){return list.map((r,i)=>`<li class="${r.k&&r.k===meKey?'me':''}" style="animation-delay:${up?Math.round(revealDelay(i,up)-off):Math.min(i,12)*90}ms"><span class="pos">${i+1}</span><span class="nm">${esc(r.n)}<small class="muted"> ${esc(tname(r.t))}</small></span><span class="tm">${sec(r.ms)}<span class="pt">+${r.pts}点</span></span></li>`).join('')}
 /* チーム順位。slow=true で下位から順に出す */
-function teamHTML(list,myT,slow){const L=list.length;return list.map((r,i)=>`<li class="${r.t===myT?'me':''}" style="animation-delay:${slow?(L-1-i)*450:Math.min(i,12)*90}ms"><span class="pos">${i+1}</span><span class="nm">${esc(tname(r.t))}<small>${r.m}人</small></span><span class="tm">${fmt(r.sc)}点</span></li>`).join('')}
+/* 最後の結果発表：下位は0.8秒ずつ → 3位・2位の前に間 → 「第1位は…」とドラムロールでためて1位 */
+const F_LEAD=800,F_STEP=800,F_3=1600,F_2=2200,F_1=4200;
+function finalDelay(i,L){const b=F_LEAD+Math.max(0,L-3)*F_STEP;
+  if(i>=3)return F_LEAD+(L-1-i)*F_STEP;if(i===2)return b+F_3;if(i===1)return b+F_3+F_2;return b+F_3+F_2+F_1}
+const finalEnd=L=>L?finalDelay(0,L)+1600:0;
+/* 中間発表は下から0.45秒ずつ */
+const midDelay=(i,L)=>(L-1-i)*450,midEnd=L=>L?midDelay(0,L)+900:0;
+/* mode：false＝上から素早く、true/'mid'＝中間発表、'final'＝最後の発表。off：描き直したときに経過した時間 */
+function teamHTML(list,myT,mode,off=0){const L=list.length;return list.map((r,i)=>`<li class="${r.t===myT?'me':''}" style="animation-delay:${mode==='final'?Math.round(finalDelay(i,L)-off):mode?Math.round(midDelay(i,L)-off):Math.min(i,12)*90}ms"><span class="pos">${i+1}</span><span class="nm">${esc(tname(r.t))}<small>${r.m}人</small></span><span class="tm">${fmt(r.sc)}点</span></li>`).join('')}
+function confettiHTML(delay,n=60){const C=['#e0353a','#2f6fde','#18985a','#f2b705','#ff8fb1','#7cf3ff'];let h='';
+  for(let i=0;i<n;i++)h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;background:${C[i%C.length]};--t:${(2.6+Math.random()*2.2).toFixed(2)}s;animation-delay:${Math.round(delay+Math.random()*900)}ms;width:${8+Math.round(Math.random()*6)}px;height:${12+Math.round(Math.random()*10)}px"></i>`;
+  return `<div class="confetti" aria-hidden="true">${h}</div>`}
+const drumHTML=(L,off=0)=>L>1?`<p class="drumline" style="animation-delay:${Math.round(finalDelay(1,L)+900-off)}ms,${Math.round(finalDelay(0,L)-off)}ms">第1位は…</p>`:'';
 function choicesHTML(ch,{a=null,dist=null,tag='div'}={}){return ch.map((t,i)=>{
   const cls=['ch','c'+i];if(a!=null)cls.push(i===a?'ok':'dim');
   return `<${tag} class="${cls.join(' ')}" data-c="${i}"${tag==='button'?' type="button"':''}><b>${i+1}</b><span>${esc(t)}</span>${dist?`<em>${dist[i]}人</em><i class="cbar edu-only"><i style="width:${Math.round(dist[i]/Math.max(1,dist.reduce((x,y)=>x+y,0))*100)}%"></i></i>`:''}</${tag}>`}).join('')}
@@ -657,10 +686,15 @@ function startHost(){
     SE.rankShow(rn,H.timers);
   }
   /* チーム順位は下から450msずつ。最後（1位）でファンファーレ */
-  function teamSE(){const L=teams.length;if(!L)return;for(let i=L-1;i>=1;i--)H.timers.push(setTimeout(()=>SE.play('pop'),(L-1-i)*450));
-    if(L>1)H.timers.push(setTimeout(()=>SE.play('roll',.4),(L-2)*450+40));H.timers.push(setTimeout(()=>SE.play('fanfare'),(L-1)*450))}
-  function showTeams(){H.phase='teams';push();teamSE()}
-  function finish(){clearTimers();H.phase='end';push();teamSE()}
+  function teamSE(){const L=teams.length;if(!L)return;for(let i=L-1;i>=1;i--)H.timers.push(setTimeout(()=>SE.play('pop'),midDelay(i,L)));
+    if(L>1)H.timers.push(setTimeout(()=>SE.play('roll',.4),midDelay(1,L)+40));H.timers.push(setTimeout(()=>SE.play('fanfare'),midDelay(0,L)))}
+  function finalSE(){const L=teams.length;if(!L)return;const at=(ms,f)=>H.timers.push(setTimeout(f,ms));
+    for(let i=L-1;i>=1;i--)at(finalDelay(i,L),()=>SE.play(i<=2?'boom':'pop'));
+    if(L>1){const s0=finalDelay(1,L)+900,d=(finalDelay(0,L)-s0)/1000;at(s0,()=>SE.play('roll',d))}
+    at(finalDelay(0,L),()=>{SE.play('boom');SE.play('fanfare')});at(finalDelay(0,L)+1300,()=>SE.play('fanfare'));
+    const mv=Math.min(3,indiv.length);for(let k=0;k<mv;k++)at(finalEnd(L)+600+k*700,()=>SE.play('pop'))}
+  function showTeams(){H.phase='teams';H.revealEnd=performance.now()+midEnd(teams.length);push();teamSE()}
+  function finish(){clearTimers();H.phase='end';compute();H.revealEnd=performance.now()+finalEnd(teams.length)+2400;push();finalSE()}
 
   /* 正解発表では、正解の画像があればそちらを出す（動画の再生中はまだ出さない） */
   const shownImg=(q,ph)=>{const a=ph==='reveal'&&q.aimg&&IMG.mem.has(q.aimg)?q.aimg:q.img;return a&&IMG.mem.has(a)?a:''};
@@ -697,6 +731,7 @@ function startHost(){
     $('#qlabel').textContent=['lobby','end','teams'].includes(ph)?'':`第${H.qi+1}問`;
     $('#hstat2').textContent=['open','closed','video','reveal'].includes(ph)?`回答 ${n}人${ph==='reveal'?` ・ 正解 ${H.rank.length}人`:''}`:'';
     $('#lobbyjoin').classList.toggle('hide',ph!=='lobby');
+    {const sec=$('#host .host>section'),ann=ph==='teams'||ph==='end';if(ann&&!sec.classList.contains('ann'))window.scrollTo(0,0);sec.classList.toggle('ann',ann)}
     $('#hqn').textContent=ph==='lobby'?'スタンバイ':ph==='end'?'結果発表':ph==='teams'?'チーム順位 中間発表':`第${H.qi+1}問`;
     $('#hstat').textContent=ph==='lobby'?`全${H.qs.length}問・制限${H.lim}秒・${H.rule.nt}テーブル`:ph==='end'||ph==='teams'?`${H.qi+1}問終了時点`:`${H.qi+1} / ${H.qs.length}　回答 ${n}人`;
     $('#hq').textContent=ph==='lobby'?'参加者がそろったら「第1問を出す」を押してください。':ph==='end'?'全問終了！ 優勝はどのテーブル？':ph==='teams'?'いまのチーム順位は…':q.q;
@@ -712,11 +747,11 @@ function startHost(){
       video:btn('b-vskip','正解発表へ',1),reveal:nextQ+(last?'':btn('b-teams','チーム順位を中間発表')),teams:nextQ,end:btn('b-reset','もう一度最初から',1)})[ph]+(ph!=='lobby'&&ph!=='end'?btn('b-reset','最初からやり直す'):'');
     let res=res0;res0='';
     if(ph==='reveal')res=`<div class="rhead"><h3>正解は ${q.a+1}「${esc(q.ch[q.a])}」</h3><span class="muted">正解 ${H.rank.length}人 / 回答 ${n}人</span></div>`+(H.rank.length?`<ol class="rank up">${rankHTML(H.rank.slice(0,20),null,Math.min(20,H.rank.length))}</ol>`:'<p class="pmsg">正解者なし！</p>');
-    if(ph==='teams')res=teams.length?`<ol class="rank trank slow">${teamHTML(teams,null,true)}</ol>`:'<p class="pmsg">まだ参加者がいません</p>';
-    if(ph==='end')res=(teams.length?`<div class="rhead"><h3>チーム順位</h3><span class="muted">${{avg:'一人あたりの平均点',sum:'合計点',top:`上位${H.rule.top}人の合計点`}[H.rule.mode]}</span></div><ol class="rank trank slow">${teamHTML(teams,null,true)}</ol>`:'<p class="pmsg">参加者がいませんでした</p>')+
-      (indiv.length?`<div class="rhead"><h3>個人MVP</h3></div><ol class="rank">${indiv.slice(0,3).map((m,i)=>`<li style="animation-delay:${teams.length*450+400+i*150}ms"><span class="pos">${i+1}</span><span class="nm">${esc(m.n)}<small class="muted"> ${esc(tname(m.t))}</small></span><span class="tm">${m.pts}点<small>${m.cor}問正解</small></span></li>`).join('')}</ol>`:'');
+    if(ph==='teams')res=teams.length?`<div class="rhead"><h3>チーム順位 中間発表</h3><span class="muted">${H.qi+1}問終了時点</span></div><ol class="rank trank slow">${teamHTML(teams,null,'mid')}</ol>`:'<p class="pmsg">まだ参加者がいません</p>';
+    if(ph==='end')res=(teams.length?`<div class="rhead"><h3>チーム順位</h3><span class="muted">${{avg:'一人あたりの平均点',sum:'合計点',top:`上位${H.rule.top}人の合計点`}[H.rule.mode]}</span></div>${drumHTML(teams.length)}<ol class="rank trank slow final">${teamHTML(teams,null,'final')}</ol>${confettiHTML(finalDelay(0,teams.length))}`:'<p class="pmsg">参加者がいませんでした</p>')+
+      (indiv.length?`<div class="rhead"><h3>個人MVP</h3></div><ol class="rank">${indiv.slice(0,3).map((m,i)=>`<li style="animation-delay:${finalEnd(teams.length)+600+(2-i)*700}ms"><span class="pos">${i+1}</span><span class="nm">${esc(m.n)}<small class="muted"> ${esc(tname(m.t))}</small></span><span class="tm">${m.pts}点<small>${m.cor}問正解</small></span></li>`).join('')}</ol>`:'');
     if(res!==lastRes){lastRes=res;$('#hres').innerHTML=res}
-    const hold=H.phase==='reveal'&&performance.now()<(H.revealEnd||0);
+    const hold=['reveal','teams','end'].includes(H.phase)&&performance.now()<(H.revealEnd||0);
     clearTimeout(H.miniTimer);
     if(hold){H.miniTimer=setTimeout(render,H.revealEnd-performance.now()+50);renderPlist();return}
     $('#tmempty').classList.toggle('hide',teams.length>0);
@@ -886,6 +921,9 @@ function startPlayer(){
     if(P.my&&st.qid!==P.my.qid)P.my=null;
     render();
   }
+  /* 選択肢が画面からはみ出さないよう、いちばん下まで移動 */
+  function toChoices(){requestAnimationFrame(()=>{const el=$('#pch');if(el)el.scrollIntoView({block:'end',behavior:'auto'})})}
+  $('#pview').addEventListener('load',e=>{if(e.target.classList&&e.target.classList.contains('pimg')&&P.st&&P.st.phase==='open'&&!P.my)toChoices()},true);
   function tick(){cancelAnimationFrame(P.raf);const bar=$('#pbar');if(!bar||!P.st||P.st.phase!=='open')return;
     const left=Math.max(0,1-(performance.now()-P.t0)/(P.st.lim*1000));bar.style.width=(left*100)+'%';if(left>0)P.raf=requestAnimationFrame(tick)}
   let lastKey='';
@@ -904,7 +942,7 @@ function startPlayer(){
       v.innerHTML=head+pimg+`<div class="pq">${esc(st.q)}</div><div class="tbar"><i id="pbar"></i></div>`+
         (me?`<p class="pmsg">${me.c+1}番で回答！<small>${sec(me.ms)}　正解発表を待っています</small></p>`:
          st.phase==='closed'?'<p class="pmsg">締め切りました<small>今回は回答なし</small></p>':`<div class="pch" id="pch">${choicesHTML(st.ch||[],{tag:'button'})}</div>`);
-      if(st.phase==='open'&&!me)tick();return}
+      if(st.phase==='open'&&!me){tick();toChoices()}return}
     if(st.phase==='video'){const me=P.my;
       v.innerHTML=head+`<div class="pq">${esc(st.q)}</div>`+`<p class="pmsg">スクリーンの動画を見てね<small>${me?`あなたの答え：${me.c+1}　`:''}正解は動画のあとで発表</small></p>`;return}
     if(st.phase==='reveal'){
@@ -917,10 +955,15 @@ function startPlayer(){
       if(!showAll)P.rankTimer=setTimeout(()=>{lastKey='';render()},(showMine?endT:myT)-el+30);
       const verdict=!me?'<p class="pmsg">未回答<small>次の問題でがんばろう</small></p>':ok?(showMine?`<p class="pmsg okc"><span class="big">正解！</span>${i>=0?`${i+1}位　`:''}${sec(me.ms)}${pts?`　+${pts}点`:''}</p>`:'<p class="pmsg okc"><span class="big">正解！</span><small>順位はスクリーンで発表中…</small></p>'):`<p class="pmsg ngc"><span class="big">ざんねん</span><small>あなたの答え：${me.c+1}</small></p>`;
       v.innerHTML=head+verdict+(showAll?myLine():'')+`<div class="pq" style="margin-top:12px">正解：${st.a+1}「${esc((st.ch||[])[st.a])}」</div>`+(st.ai?`<div style="margin-top:10px">${pimg}</div>`:'')+((st.rank||[]).length?`<ol class="rank up">${rankHTML(st.rank,P.me,N,el)}</ol>`:'');return}
-    if(st.phase==='teams'){v.innerHTML='<p class="pmsg">チーム順位 中間発表</p>'+myLine()+`<ol class="rank trank slow">${teamHTML(st.teams||[],P.table,true)}</ol>`;return}
-    if(st.phase==='end'){
+    if(st.phase==='teams'||st.phase==='end'){
+      const fin=st.phase==='end',L=(st.teams||[]).length,key2=st.phase+'|'+st.n;
+      if(P.annKey!==key2){P.annKey=key2;P.annAt=performance.now()}
+      const el=performance.now()-P.annAt,total=fin?finalEnd(L):midEnd(L),done=el>=total;
+      clearTimeout(P.annTimer);if(!done)P.annTimer=setTimeout(()=>{lastKey='';render()},total-el+30);
       const t=(st.teams||[]).findIndex(x=>x.t===P.table);
-      v.innerHTML=`<p class="pmsg">全問終了！<small>${t>=0?`${esc(tname(P.table))}は ${t+1}位でした`:''}</small></p>`+myLine()+`<ol class="rank trank slow">${teamHTML(st.teams||[],P.table,true)}</ol>`+
+      const list=`<ol class="rank trank slow${fin?' final':''}">${teamHTML(st.teams||[],P.table,fin?'final':'mid',el)}</ol>`;
+      if(!fin){v.innerHTML='<p class="pmsg">チーム順位 中間発表</p>'+(done?myLine():'<p class="muted" style="text-align:center">スクリーンに注目！</p>')+list;return}
+      v.innerHTML=(done?`<p class="pmsg">全問終了！<small>${t>=0?`${esc(tname(P.table))}は ${t+1}位でした`:''}</small></p>`+myLine():'<p class="pmsg">結果発表！<small>スクリーンに注目！</small></p>')+drumHTML(L,el)+list+(el<finalDelay(0,L)+500?confettiHTML(Math.max(0,finalDelay(0,L)-el),30):'')+
         ((st.mvp||[]).length?`<p class="pmsg" style="padding-bottom:0">個人MVP</p><ol class="rank">${st.mvp.map((m,i)=>`<li${m.n===P.nick&&m.t===P.table?' class="me"':''}><span class="pos">${i+1}</span><span class="nm">${esc(m.n)}</span><span class="tm">${m.pts}点</span></li>`).join('')}</ol>`:'')}
   }
   $('#pview').addEventListener('click',e=>{
