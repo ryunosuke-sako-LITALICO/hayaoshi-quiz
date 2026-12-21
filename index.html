@@ -531,7 +531,7 @@ function startHost(){
   const vEl=$('#vid');
   function playVideo(){const q=H.qs[H.qi],blob=VID.mem.get(q.vid);if(!blob){reveal();return}
     if(vurl)URL.revokeObjectURL(vurl);vurl=URL.createObjectURL(blob);vEl.src=vurl;
-    $('#vcap').textContent='正解は、動画のあとで発表します';$('#vbox').classList.remove('hide');
+    $('#vcap').textContent='';$('#vbox').classList.remove('hide');
     vEl.currentTime=0;vEl.play().catch(()=>{})}
   function stopVideo(){vEl.pause();vEl.removeAttribute('src');vEl.load();if(vurl){URL.revokeObjectURL(vurl);vurl=null}$('#vbox').classList.add('hide')}
   function afterVideo(){if(H.phase!=='video')return;stopVideo();SE.play('correct');reveal()}
