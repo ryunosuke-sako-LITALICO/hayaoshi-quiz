@@ -409,8 +409,8 @@ function shrink(file,max=1280){return new Promise((res,rej)=>{const u=URL.create
 
 /* r: {k,n,ms,pts} 1問の正解者 */
 /* 正解発表は下の順位から。1位だけ少し間をためる */
-/* 正解を3秒見せてからランキングの位置へスクロールし（0.6秒）、そこから下の順位を出し始める */
-const SHOW_ANSWER=3000,SCROLL_TIME=600;
+/* 正解を6秒見せてからランキングの位置へスクロールし（0.6秒）、そこから下の順位を出し始める */
+const SHOW_ANSWER=6000,SCROLL_TIME=600;
 const STEP=600,TAME=1000,LEAD=SHOW_ANSWER+SCROLL_TIME;
 const revealDelay=(i,n)=>LEAD+(n-1-i)*STEP+(i===0&&n>1?TAME:0);
 
@@ -683,7 +683,7 @@ function startHost(){
       H.timers.push(setTimeout(()=>{if(H.phase==='open'&&!H.answers[b.key]){H.answers[b.key]={c,ms};push()}},ms))});
     const tick=()=>{const left=Math.max(0,1-(performance.now()-H.openAt)/(H.lim*1000));$('#hbar').style.width=(left*100)+'%';if(H.phase==='open')H.raf=requestAnimationFrame(tick)};tick();
   }
-  function closeQ(){if(H.phase!=='open')return;clearTimers();H.phase='closed';H.closedAt=performance.now();$('#hbar').style.width='0';push();SE.play('close')}
+  function closeQ(){if(H.phase!=='open')return;clearTimers();H.phase='closed';H.closedAt=performance.now();$('#hbar').style.width='0';push();SE.play('close');showCtrl()}
   function reveal(){
     const q=H.qs[H.qi];H.dist=[0,0,0,0];
     Object.values(H.answers).forEach(a=>H.dist[a.c]++);
