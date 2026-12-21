@@ -298,6 +298,17 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
       <div class="row"><label class="muted" for="vidin">動画を追加</label><input id="vidin" type="file" accept="video/*" multiple style="width:auto;border:0;padding:0"></div>
       <ul class="imglist" id="vidlist"></ul><p class="muted" id="vidmsg"></p>
     </details></div>
+    <div class="box" id="xbox"><h2>問題リストの書き出し・読み込み</h2>
+      <p class="muted" style="margin:0">別のPCに移したり、ほかの人と問題を共有したりするときに使います。</p>
+      <p style="margin:12px 0 4px;font-weight:800">コピー＆貼り付け</p>
+      <div class="row" style="margin-top:0"><button class="pri" id="xcopy">問題リストをコピー</button><label class="chk"><input type="checkbox" id="xwithimg" checked>画像も含める</label></div>
+      <p class="muted" style="margin:6px 0 0">動画は大きすぎるので含まれません。動画も移すときは下の「ファイル」を使ってください。</p>
+      <textarea id="xpaste" rows="3" style="min-height:0;margin-top:10px" placeholder="コピーした問題リストをここに貼り付け" spellcheck="false"></textarea>
+      <div class="row"><button id="xreplace">貼り付けた内容に置き換える</button><button id="xappend">今の問題の後ろに足す</button></div>
+      <p style="margin:16px 0 4px;font-weight:800">ファイル（画像・動画もまとめて）</p>
+      <div class="row" style="margin-top:0"><button id="xsave">ファイルに書き出す</button><label class="muted" for="xfile">読み込む</label><input id="xfile" type="file" accept=".json,application/json" style="width:auto;border:0;padding:0"></div>
+      <p class="muted" id="xmsg" style="margin:8px 0 0" role="status"></p>
+    </div>
     <div class="box"><button id="newcode">部屋コードを変える</button><p class="muted" style="margin:8px 0 0">変えると、印刷したテーブル別QRコードは使えなくなります。</p></div>
   </aside>
 </div>
@@ -744,6 +755,65 @@ function startHost(){
     if(!qs.length){$('#bulkmsg').textContent='読み取れる問題がありません。1行に「問題 | 選択肢×4 | 正解の番号」の形で書いてください。';return}
     ED=qs.map(cleanQ);renderEditor();markDirty();$('#bulkmsg').textContent=qs.length+'問を一覧に入れました。内容を確かめて「保存して最初から」を押してください。'});
   renderEditor();
+
+  /* --- 問題リストの書き出し・読み込み --- */
+  const XAPP='hayaoshi-quiz';
+  const safeName=n=>String(n||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim().slice(0,100);
+  const okVid=d=>typeof d==='string'&&/^data:video\/(mp4|webm|quicktime|ogg|x-m4v);base64,/.test(d.slice(0,40));
+  const xmsg=t=>{$('#xmsg').textContent=t};
+  const usedNames=(qs,key)=>[...new Set(qs.map(q=>q[key]).filter(Boolean))];
+  function packText(withImg){const qs=H.qs.map(cleanQ),images={};
+    if(withImg)for(const n of usedNames(qs,'img'))if(IMG.mem.has(n))images[n]=IMG.mem.get(n);
+    return JSON.stringify({app:XAPP,v:1,lim:H.lim,questions:qs,images})}
+  $('#xcopy').addEventListener('click',async()=>{
+    if(edDirty){xmsg('問題の編集が保存されていません。先に「保存して最初から」を押してから、コピーしてください。');return}
+    const text=packText($('#xwithimg').checked);
+    try{await navigator.clipboard.writeText(text);xmsg(`${H.qs.length}問をコピーしました（約${Math.max(1,Math.round(text.length/1024))}KB）。読み込む側の「貼り付け」欄に貼ってください。`)}
+    catch(e){$('#xpaste').value=text;$('#xpaste').select();xmsg('自動でコピーできなかったので、上の欄に入れました。選択されている内容を Ctrl+C（Macは⌘+C）でコピーしてください。')}
+  });
+  const fileToDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+  $('#xsave').addEventListener('click',async()=>{
+    if(edDirty){xmsg('問題の編集が保存されていません。先に「保存して最初から」を押してから、書き出してください。');return}
+    xmsg('書き出しの準備中…');
+    try{const head=packText(true).slice(0,-1);const parts=[head,',"videos":{'];let first=true,total=0;
+      for(const n of usedNames(H.qs,'vid')){const b=VID.mem.get(n);if(!b)continue;total+=b.size;
+        parts.push((first?'':',')+JSON.stringify(n)+':'+JSON.stringify({type:b.type||'video/mp4',data:''}).slice(0,-2),await fileToDataURL(b),'"}');first=false}
+      parts.push('}}');
+      const blob=new Blob(parts,{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+      const d=new Date(),stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+      a.href=url;a.download=`早押しクイズ_問題リスト_${stamp}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      xmsg(`${H.qs.length}問を書き出しました（${(blob.size/1048576).toFixed(1)}MB${total?'、動画を含む':''}）。ダウンロードしたファイルを、読み込む側の「読み込む」で選んでください。`)}
+    catch(e){xmsg('書き出しに失敗しました：'+e.message)}
+  });
+  /* 読み込み：中身は他人が作ったデータとして扱い、形を確かめてから使う */
+  async function importData(obj,mode){
+    if(!obj||obj.app!==XAPP||!Array.isArray(obj.questions)){xmsg('早押しクイズの問題リストではないようです。');return}
+    const qs=obj.questions.slice(0,500).map(q=>{const c=cleanQ(q||{});c.img=safeName(c.img);c.vid=safeName(c.vid);return c}).filter(q=>q.q.trim());
+    if(!qs.length){xmsg('読み込める問題がありませんでした。');return}
+    const imgs=Object.entries(obj.images&&typeof obj.images==='object'?obj.images:{}).map(([n,d])=>[safeName(n),d]).filter(([n,d])=>n&&okImg(d));
+    const vids=Object.entries(obj.videos&&typeof obj.videos==='object'?obj.videos:{}).map(([n,v])=>[safeName(n),v&&v.data]).filter(([n,d])=>n&&okVid(d));
+    const over=[...imgs.map(x=>x[0]).filter(n=>IMG.mem.has(n)),...vids.map(x=>x[0]).filter(n=>VID.mem.has(n))];
+    const what=mode==='append'?`今の${H.qs.length}問の後ろに${qs.length}問を足します。`:`今の${H.qs.length}問を、読み込む${qs.length}問に置き換えます。`;
+    if(!window.confirm(what+(over.length?`\n同じ名前の画像・動画（${over.slice(0,5).join('、')}${over.length>5?' ほか':''}）は上書きされます。`:'')+'\nクイズは最初からになります。よろしいですか？'))return;
+    for(const [n,d] of imgs)IMG.put(n,d);
+    for(const [n,d] of vids){try{const b=await (await fetch(d)).blob();VID.put(n,b)}catch(e){}}
+    H.qs=mode==='append'?H.qs.concat(qs):qs;
+    if(mode!=='append'&&obj.lim)H.lim=Math.min(60,Math.max(3,parseInt(obj.lim,10)||H.lim));
+    $('#lim').value=H.lim;LS.set('quiz.qset',H.qs);LS.set('quiz.lim',H.lim);
+    ED=H.qs.map(cleanQ);edDirty=false;$('#qmsg').textContent='';
+    resetGame();renderEditor();renderImgs();renderVids();
+    const missing=[...usedNames(qs,'img').filter(n=>!IMG.mem.has(n)),...usedNames(qs,'vid').filter(n=>!VID.mem.has(n))];
+    xmsg(`${qs.length}問を読み込みました（画像${imgs.length}枚${vids.length?`・動画${vids.length}本`:''}）。`+(missing.length?`この画像・動画は入っていませんでした：${missing.join('、')}。動画はコピーでは移せないので、ファイルで読み込むか、同じ名前で追加してください。`:''));
+  }
+  const fromPaste=mode=>{const t=$('#xpaste').value.trim();if(!t){xmsg('貼り付け欄が空です。');return}
+    let obj=null;try{obj=JSON.parse(t)}catch(e){}
+    if(!obj){const qs=parseQs(t);if(qs.length)obj={app:XAPP,questions:qs};else{xmsg('読み取れませんでした。「問題リストをコピー」でコピーした内容を、そのまま貼り付けてください。');return}}
+    importData(obj,mode).then(()=>{if(/読み込みました/.test($('#xmsg').textContent))$('#xpaste').value=''})};
+  $('#xreplace').addEventListener('click',()=>fromPaste('replace'));
+  $('#xappend').addEventListener('click',()=>fromPaste('append'));
+  $('#xfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    xmsg('ファイルを読んでいます…');let obj=null;try{obj=JSON.parse(await f.text())}catch(err){xmsg('ファイルを読めませんでした。「ファイルに書き出す」で作ったファイルを選んでください。');return}
+    importData(obj,'replace')});
   window.addEventListener('beforeunload',e=>{if(edDirty){e.preventDefault();e.returnValue=''}});
   $('#addbot').addEventListener('click',()=>{const names=['テスト太郎','CPUはなこ','ロボ次郎','ゲスト三郎','AIさくら','早押しマン','のんびり君'];
     for(let i=0;i<5;i++){const k=H.bots.length,n=names[k%names.length]+(k>=names.length?k:''),t=1+Math.floor(Math.random()*H.rule.nt),key=t+'|'+n;
