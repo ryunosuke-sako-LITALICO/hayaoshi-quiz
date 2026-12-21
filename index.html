@@ -666,10 +666,15 @@ function startHost(){
   const clearTimers=()=>{H.timers.forEach(clearTimeout);H.timers=[];cancelAnimationFrame(H.raf)};
   function resetGame(){clearTimers();stopVideo();Object.assign(H,{qi:-1,phase:'lobby',qid:null,answers:{},rank:[],dist:[0,0,0,0]});
     H.mem.forEach(m=>Object.assign(m,{pts:0,cor:0,time:0,last:null}));push()}
-  function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);window.scrollTo({top:0,behavior:'smooth'});push();SE.play('ask')}
+  /* 操作ボタン（締め切る・最初からやり直す など）が画面の下で切れないよう、必要なぶんだけ下へ移動 */
+  function showCtrl(){requestAnimationFrame(()=>{const el=$('#hctrl');if(!el)return;const r=el.getBoundingClientRect();
+    if(r.bottom>innerHeight-12)window.scrollBy({top:r.bottom-innerHeight+24,behavior:'smooth'})})}
+  /* 問題の画像はあとから読み込まれて高さが変わるので、読み込み後にもう一度合わせる */
+  $('#hqimg').addEventListener('load',()=>{if(H.phase==='ask'||H.phase==='open')showCtrl()});
+  function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);window.scrollTo(0,0);push();SE.play('ask');showCtrl()}
   function openQ(){
     H.phase='open';H.openAt=performance.now();push();SE.play('start');
-    requestAnimationFrame(()=>{const el=$('#hch');if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'})});
+    showCtrl();
     H.timers.push(setTimeout(closeQ,H.lim*1000+400));
     for(const k of [3,2,1])if(H.lim>k)H.timers.push(setTimeout(()=>{if(H.phase==='open')SE.play('tick')},(H.lim-k)*1000));
     const q=H.qs[H.qi];
