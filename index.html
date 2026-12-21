@@ -71,7 +71,7 @@ textarea{min-height:200px;font-size:14px;line-height:1.6}
 .qc-ch input[type=text]{border:0;padding:8px 4px;background:transparent}
 .qc-ch .qc-ok{display:none;font-size:12px;font-weight:800;color:#fff;background:var(--c3);border-radius:20px;padding:1px 8px;flex:none}
 .qc-ch:has(input[type=radio]:checked) .qc-ok{display:inline}
-.qc-media{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qc-media{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .qc-media select{width:100%;font-size:15px;border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:inherit}
 .bulk{margin-top:14px}.bulk summary{font-size:14px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}.row input{width:90px}
@@ -287,7 +287,7 @@ html[data-skin=edu] .me-tag{color:var(--blue);font-weight:700}
       <div class="row"><label for="lim">制限時間</label><input id="lim" type="number" min="3" max="60" value="10"> 秒</div>
       <div class="row"><button class="pri" id="qsave">保存して最初から</button><span class="muted" id="qmsg"></span></div>
       <details class="bulk"><summary>テキストでまとめて編集（表計算ソフトからの貼り付けもOK）</summary>
-        <p class="muted">1行に1問、「問題 | 選択肢1 | 選択肢2 | 選択肢3 | 選択肢4 | 正解の番号」の形です。区切りは「|」のほか、タブ（Excelやスプレッドシートからそのまま貼り付け）でも読めます。最後に画像や動画の名前を足せます。</p>
+        <p class="muted">1行に1問、「問題 | 選択肢1 | 選択肢2 | 選択肢3 | 選択肢4 | 正解の番号」の形です。区切りは「|」のほか、タブ（Excelやスプレッドシートからそのまま貼り付け）でも読めます。最後に画像や動画の名前を足せます。正解発表のときに出す画像は「正解:画像の名前」と書きます。</p>
         <textarea id="qtext" spellcheck="false"></textarea>
         <div class="row"><button id="bulkapply">この内容で上の一覧を置き換える</button><span class="muted" id="bulkmsg"></span></div>
       </details>
@@ -358,8 +358,8 @@ const SAMPLE=`日本でいちばん高い山は？ | 富士山 | 北岳 | 槍ヶ
 「みそひともじ」と呼ばれるのはどれ？ | 俳句 | 短歌 | 川柳 | 漢詩 | 2
 地球からいちばん近い恒星は？ | シリウス | 太陽 | プロキシマ・ケンタウリ | ベガ | 2
 オリンピックの五輪の色に含まれないのは？ | 青 | 黄 | 紫 | 緑 | 3`;
-const parseQs=t=>t.split(/\r?\n/).map(l=>l.split(l.includes('\t')&&!l.includes('|')?'\t':/[|｜]/).map(s=>s.trim())).filter(a=>a.length>=6&&a[0]).map(a=>{const ex=a.slice(6).filter(Boolean),isV=n=>/\.(mp4|webm|mov|m4v|ogv)$/i.test(n);
-  return {q:a[0],ch:a.slice(1,5),a:Math.min(4,Math.max(1,parseInt(a[5],10)||1))-1,img:ex.find(n=>!isV(n))||'',vid:ex.find(isV)||''}});
+const parseQs=t=>t.split(/\r?\n/).map(l=>l.split(l.includes('\t')&&!l.includes('|')?'\t':/[|｜]/).map(s=>s.trim())).filter(a=>a.length>=6&&a[0]).map(a=>{const ex=a.slice(6).filter(Boolean),isV=n=>/\.(mp4|webm|mov|m4v|ogv)$/i.test(n),isA=n=>/^正解\s*[:：=＝]/.test(n);
+  return {q:a[0],ch:a.slice(1,5),a:Math.min(4,Math.max(1,parseInt(a[5],10)||1))-1,img:ex.find(n=>!isV(n)&&!isA(n))||'',aimg:(ex.find(n=>isA(n)&&!isV(n))||'').replace(/^正解\s*[:：=＝]\s*/,''),vid:ex.find(isV)||''}});
 const setConn=(t,cls)=>{const c=$('#conn');c.textContent=t;c.className='conn'+(cls?' '+cls:'')};
 const warn=t=>{$('#warn').textContent=t;$('#warn').classList.toggle('hide',!t)};
 const hasPeer=typeof Peer!=='undefined';
@@ -441,7 +441,7 @@ function startHost(){
     mem:new Map(),   // key -> {n,t,pts,cor,time,last}
     bots:[],rank:[],dist:[0,0,0,0],timers:[],raf:0,conns:new Map(),
     rule:Object.assign({},RULE_DEF,LS.get('quiz.rule',{}))};
-  const cleanQ=q=>({q:String(q.q||''),ch:[0,1,2,3].map(i=>String((q.ch||[])[i]||'')),a:Math.min(3,Math.max(0,q.a|0)),img:String(q.img||''),vid:String(q.vid||'')});
+  const cleanQ=q=>({q:String(q.q||''),ch:[0,1,2,3].map(i=>String((q.ch||[])[i]||'')),a:Math.min(3,Math.max(0,q.a|0)),img:String(q.img||''),aimg:String(q.aimg||''),vid:String(q.vid||'')});
   {const saved=LS.get('quiz.qset',null);H.qs=Array.isArray(saved)&&saved.length?saved.map(cleanQ):parseQs(LS.get('quiz.qs',SAMPLE));if(!H.qs.length)H.qs=parseQs(SAMPLE)}
   $('#lim').value=H.lim;
   let ED=H.qs.map(cleanQ),edDirty=false;
@@ -471,7 +471,7 @@ function startHost(){
   /* --- 画像 --- */
   function renderImgs(){
     const names=[...IMG.mem.keys()].sort();
-    const used=new Set(ED.map(q=>q.img).filter(Boolean));
+    const used=new Set(ED.flatMap(q=>[q.img,q.aimg]).filter(Boolean));
     $('#imglist').innerHTML=names.map(n=>`<li><img src="${esc(IMG.mem.get(n))}" alt=""><span>${esc(n)}${used.has(n)?'':' <small class="muted">（未使用）</small>'}</span><button data-copy="${esc(n)}">名前をコピー</button><button data-del="${esc(n)}">削除</button></li>`).join('');
     const missing=[...used].filter(n=>!IMG.mem.has(n));
     $('#imgmsg').textContent=missing.length?`見つからない画像：${missing.join('、')}（同じ名前で追加してください）`:'';
@@ -597,7 +597,7 @@ function startHost(){
   function member(key,n,t){if(!H.mem.has(key))H.mem.set(key,{n,t,pts:0,cor:0,time:0,last:null});return H.mem.get(key)}
   let st={},teams=[],indiv=[];
   function send(conn){const c=H.conns.get(conn.peer);if(!c||!c.ok||!conn.open)return;
-    if(st.img&&c.imgQid!==st.qid){const data=IMG.mem.get(st.img);if(data){try{conn.send({t:'img',qid:st.qid,data});c.imgQid=st.qid}catch(e){}}}
+    if(st.img&&c.imgQid!==st.ik){const data=IMG.mem.get(st.img);if(data){try{conn.send({t:'img',qid:st.ik,data});c.imgQid=st.ik}catch(e){}}}
     const m=H.mem.get(c.key),tr=teams.findIndex(x=>x.t===c.t);
     try{conn.send({t:'st',st,you:c.key,me:{t:c.t,last:m?m.last:null,total:m?m.pts:0,trank:tr>=0?tr+1:null,tsc:tr>=0?teams[tr].sc:null,nteam:teams.length}})}catch(e){}}
   function deny(pid,why){const c=H.conns.get(pid);if(!c)return;try{c.conn.send({t:'deny',why,nt:H.rule.nt})}catch(e){}H.conns.delete(pid);setTimeout(()=>{try{c.conn.close()}catch(e){}},400);renderPlist()}
@@ -657,11 +657,13 @@ function startHost(){
   function showTeams(){H.phase='teams';push();teamSE()}
   function finish(){clearTimers();H.phase='end';push();teamSE()}
 
+  /* 正解発表（動画中も含む）では、正解の画像があればそちらを出す */
+  const shownImg=(q,ph)=>{const a=(ph==='reveal'||ph==='video')&&q.aimg&&IMG.mem.has(q.aimg)?q.aimg:q.img;return a&&IMG.mem.has(a)?a:''};
   function push(){
     compute();
     const q=H.qs[H.qi],ph=H.phase;
     st={phase:ph,qid:H.qid,n:H.qi+1,of:H.qs.length,lim:H.lim,cnt:Object.keys(H.answers).length,skin:H.skin,se:SE.on};
-    if(q&&ph!=='lobby'&&ph!=='end'&&ph!=='teams'){st.q=q.q;if(ph!=='ask')st.ch=q.ch;if(q.img&&IMG.mem.has(q.img))st.img=q.img}
+    if(q&&ph!=='lobby'&&ph!=='end'&&ph!=='teams'){st.q=q.q;if(ph!=='ask')st.ch=q.ch;const im=shownImg(q,ph);if(im){st.img=im;st.ik=st.qid+'|'+im;if(im!==q.img||ph==='reveal'&&im===q.aimg)st.ai=1}}
     if(ph==='video')st.a=q.a;
     if(ph==='reveal'){st.a=q.a;st.rank=H.rank.slice(0,5);st.rp=H.rank.map(r=>r.k)}
     if(ph==='teams'||ph==='end')st.teams=teams.map(({t,m,sc})=>({t,m,sc}));
@@ -688,7 +690,7 @@ function startHost(){
     $('#hqn').textContent=ph==='lobby'?'スタンバイ':ph==='end'?'結果発表':ph==='teams'?'チーム順位 中間発表':`第${H.qi+1}問`;
     $('#hstat').textContent=ph==='lobby'?`全${H.qs.length}問・制限${H.lim}秒・${H.rule.nt}テーブル`:ph==='end'||ph==='teams'?`${H.qi+1}問終了時点`:`${H.qi+1} / ${H.qs.length}　回答 ${n}人`;
     $('#hq').textContent=ph==='lobby'?'参加者がそろったら「第1問を出す」を押してください。':ph==='end'?'全問終了！ 優勝はどのテーブル？':ph==='teams'?'いまのチーム順位は…':q.q;
-    const qimg=q&&q.img&&!['lobby','end','teams'].includes(ph)?IMG.mem.get(q.img):null,hi=$('#hqimg');
+    const qimg=q&&!['lobby','end','teams'].includes(ph)&&shownImg(q,ph)?IMG.mem.get(shownImg(q,ph)):null,hi=$('#hqimg');
     if(ph==='video')res0='<p class="pmsg">動画を再生中… 終わるとランキングの発表に進みます</p>';
     hi.classList.toggle('hide',!qimg);if(qimg&&hi.getAttribute('src')!==qimg)hi.src=qimg;
     $('#hch').innerHTML=q&&['open','closed','video','reveal'].includes(ph)?choicesHTML(q.ch,ph==='reveal'||ph==='video'?{a:q.a,dist:ph==='reveal'?H.dist:null}:{}):'';
@@ -725,13 +727,13 @@ function startHost(){
         <button data-act="up" aria-label="上へ"${i?'':' disabled'}>↑</button><button data-act="down" aria-label="下へ"${i<ED.length-1?'':' disabled'}>↓</button><button data-act="dup">複製</button><button data-act="del">削除</button></div>
       <label class="qc-lab">問題文<textarea data-f="q" rows="2" placeholder="例：日本でいちばん高い山は？">${esc(q.q)}</textarea></label>
       <div class="qc-chs">${q.ch.map((c,j)=>`<label class="qc-ch"><input type="radio" name="ans${i}" data-f="a" value="${j}"${q.a===j?' checked':''} aria-label="選択肢${j+1}を正解にする"><span class="qc-no">${j+1}</span><input type="text" data-f="ch" data-j="${j}" value="${esc(c)}" placeholder="選択肢${j+1}"><span class="qc-ok">正解</span></label>`).join('')}</div>
-      <div class="qc-media"><label class="qc-lab">画像<select data-f="img">${optHTML(imgs,q.img,'なし')}</select></label><label class="qc-lab">正解発表の動画<select data-f="vid">${optHTML(vids,q.vid,'なし')}</select></label></div>
+      <div class="qc-media"><label class="qc-lab">問題の画像<select data-f="img">${optHTML(imgs,q.img,'なし')}</select></label><label class="qc-lab">正解発表の画像<select data-f="aimg">${optHTML(imgs,q.aimg,'なし')}</select></label><label class="qc-lab">正解発表の動画<select data-f="vid">${optHTML(vids,q.vid,'なし')}</select></label></div>
     </li>`).join('');
     document.querySelectorAll('#qed .qcard').forEach(li=>cardWarn(li,ED[+li.dataset.i]));
   }
   const markDirty=()=>{edDirty=true;$('#qmsg').textContent='保存していない変更があります'};
   $('#qed').addEventListener('input',e=>{const li=e.target.closest('.qcard');if(!li)return;const q=ED[+li.dataset.i],f=e.target.dataset.f;
-    if(f==='q')q.q=e.target.value;else if(f==='ch')q.ch[+e.target.dataset.j]=e.target.value;else if(f==='a')q.a=+e.target.value;else if(f==='img'||f==='vid')q[f]=e.target.value;else return;
+    if(f==='q')q.q=e.target.value;else if(f==='ch')q.ch[+e.target.dataset.j]=e.target.value;else if(f==='a')q.a=+e.target.value;else if(f==='img'||f==='aimg'||f==='vid')q[f]=e.target.value;else return;
     cardWarn(li,q);markDirty()});
   $('#qed').addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b)return;const i=+b.closest('.qcard').dataset.i,act=b.dataset.act;
     if(act==='up'&&i>0)[ED[i-1],ED[i]]=[ED[i],ED[i-1]];
@@ -749,7 +751,7 @@ function startHost(){
     $('#qmsg').textContent=H.qs.length+'問を保存しました';resetGame();renderImgs();renderVids();
   });
   /* テキストでまとめて：開いたら今の一覧をテキストに、反映で一覧を置き換え */
-  const toText=qs=>qs.map(q=>[q.q,...q.ch,q.a+1,q.img,q.vid].map(x=>String(x).replace(/[|\t\n]/g,' ')).filter((x,k)=>k<6||x).join(' | ')).join('\n');
+  const toText=qs=>qs.map(q=>[q.q,...q.ch,q.a+1,q.img,q.aimg?'正解:'+q.aimg:'',q.vid].map(x=>String(x).replace(/[|\t\n]/g,' ')).filter((x,k)=>k<6||x).join(' | ')).join('\n');
   $('#qbox .bulk').addEventListener('toggle',e=>{if(e.target.open)$('#qtext').value=toText(ED)});
   $('#bulkapply').addEventListener('click',()=>{const qs=parseQs($('#qtext').value);
     if(!qs.length){$('#bulkmsg').textContent='読み取れる問題がありません。1行に「問題 | 選択肢×4 | 正解の番号」の形で書いてください。';return}
@@ -761,7 +763,7 @@ function startHost(){
   const safeName=n=>String(n||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim().slice(0,100);
   const okVid=d=>typeof d==='string'&&/^data:video\/(mp4|webm|quicktime|ogg|x-m4v);base64,/.test(d.slice(0,40));
   const xmsg=t=>{$('#xmsg').textContent=t};
-  const usedNames=(qs,key)=>[...new Set(qs.map(q=>q[key]).filter(Boolean))];
+  const usedNames=(qs,key)=>[...new Set(qs.flatMap(q=>key==='img'?[q.img,q.aimg]:[q[key]]).filter(Boolean))];
   function packText(withImg){const qs=H.qs.map(cleanQ),images={};
     if(withImg)for(const n of usedNames(qs,'img'))if(IMG.mem.has(n))images[n]=IMG.mem.get(n);
     return JSON.stringify({app:XAPP,v:1,lim:H.lim,questions:qs,images})}
@@ -788,7 +790,7 @@ function startHost(){
   /* 読み込み：中身は他人が作ったデータとして扱い、形を確かめてから使う */
   async function importData(obj,mode){
     if(!obj||obj.app!==XAPP||!Array.isArray(obj.questions)){xmsg('早押しクイズの問題リストではないようです。');return}
-    const qs=obj.questions.slice(0,500).map(q=>{const c=cleanQ(q||{});c.img=safeName(c.img);c.vid=safeName(c.vid);return c}).filter(q=>q.q.trim());
+    const qs=obj.questions.slice(0,500).map(q=>{const c=cleanQ(q||{});c.img=safeName(c.img);c.aimg=safeName(c.aimg);c.vid=safeName(c.vid);return c}).filter(q=>q.q.trim());
     if(!qs.length){xmsg('読み込める問題がありませんでした。');return}
     const imgs=Object.entries(obj.images&&typeof obj.images==='object'?obj.images:{}).map(([n,d])=>[safeName(n),d]).filter(([n,d])=>n&&okImg(d));
     const vids=Object.entries(obj.videos&&typeof obj.videos==='object'?obj.videos:{}).map(([n,v])=>[safeName(n),v&&v.data]).filter(([n,d])=>n&&okVid(d));
@@ -879,11 +881,11 @@ function startPlayer(){
   function myLine(){const m=P.info;if(!m)return '';return `<p class="muted" style="text-align:center;margin:0">あなたの合計 <b>${m.total}点</b>${m.trank?`　${esc(tname(m.t))}は いま <b>${m.trank}位</b>（${fmt(m.tsc)}点）`:''}</p>`}
   function render(){
     const st=P.st,v=$('#pview');
-    const key=JSON.stringify([st&&st.phase,st&&st.qid,P.my,st&&st.rp&&st.rp.length,P.info,P.img&&P.img.qid]);
+    const key=JSON.stringify([st&&st.phase,st&&st.qid,P.my,st&&st.rp&&st.rp.length,P.info,P.img&&P.img.qid,st&&st.ik]);
     if(key===lastKey)return;lastKey=key;
     if(!st){v.innerHTML='<p class="pmsg">司会者を待っています</p>';return}
     const head=`<p class="muted" style="text-align:center;margin:0">第${st.n}問 / 全${st.of}問</p>`;
-    const pimg=!st.img?'':P.img&&P.img.qid===st.qid?`<img class="pimg" src="${esc(P.img.data)}" alt="問題の画像">`:'<p class="muted" style="text-align:center">画像を受け取っています…</p>';
+    const pimg=!st.img?'':P.img&&P.img.qid===st.ik?`<img class="pimg" src="${esc(P.img.data)}" alt="${st.phase==='reveal'?'正解の画像':'問題の画像'}">`:'<p class="muted" style="text-align:center">画像を受け取っています…</p>';
     if(st.phase==='lobby'){v.innerHTML='<p class="pmsg">まもなく始まります<small>個人戦の得点がテーブルの得点になります。問題が出たら、4色のボタンで答えてください</small></p>';return}
     if(st.phase==='ask'){v.innerHTML=head+pimg+`<div class="pq">${esc(st.q)}</div><p class="pmsg">よく読んで…<small>回答スタートを待っています</small></p>`;return}
     if(st.phase==='open'||st.phase==='closed'){
@@ -904,7 +906,7 @@ function startPlayer(){
       clearTimeout(P.rankTimer);
       if(!showAll)P.rankTimer=setTimeout(()=>{lastKey='';render()},(showMine?endT:myT)-el+30);
       const verdict=!me?'<p class="pmsg">未回答<small>次の問題でがんばろう</small></p>':ok?(showMine?`<p class="pmsg okc"><span class="big">正解！</span>${i>=0?`${i+1}位　`:''}${sec(me.ms)}${pts?`　+${pts}点`:''}</p>`:'<p class="pmsg okc"><span class="big">正解！</span><small>順位はスクリーンで発表中…</small></p>'):`<p class="pmsg ngc"><span class="big">ざんねん</span><small>あなたの答え：${me.c+1}</small></p>`;
-      v.innerHTML=head+verdict+(showAll?myLine():'')+`<div class="pq" style="margin-top:12px">正解：${st.a+1}「${esc((st.ch||[])[st.a])}」</div>`+((st.rank||[]).length?`<ol class="rank up">${rankHTML(st.rank,P.me,N,el)}</ol>`:'');return}
+      v.innerHTML=head+verdict+(showAll?myLine():'')+`<div class="pq" style="margin-top:12px">正解：${st.a+1}「${esc((st.ch||[])[st.a])}」</div>`+(st.ai?`<div style="margin-top:10px">${pimg}</div>`:'')+((st.rank||[]).length?`<ol class="rank up">${rankHTML(st.rank,P.me,N,el)}</ol>`:'');return}
     if(st.phase==='teams'){v.innerHTML='<p class="pmsg">チーム順位 中間発表</p>'+myLine()+`<ol class="rank trank slow">${teamHTML(st.teams||[],P.table,true)}</ol>`;return}
     if(st.phase==='end'){
       const t=(st.teams||[]).findIndex(x=>x.t===P.table);
