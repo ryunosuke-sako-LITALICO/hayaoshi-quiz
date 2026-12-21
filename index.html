@@ -680,7 +680,7 @@ function startHost(){
   function showCtrl(){requestAnimationFrame(()=>{const el=$('#hctrl');if(!el)return;const r=el.getBoundingClientRect();
     if(r.bottom>innerHeight-12)window.scrollBy({top:r.bottom-innerHeight+24,behavior:'smooth'})})}
   /* 問題の画像はあとから読み込まれて高さが変わるので、読み込み後にもう一度合わせる */
-  $('#hqimg').addEventListener('load',()=>{if(H.phase==='ask'||H.phase==='open')showCtrl()});
+  $('#hqimg').addEventListener('load',()=>{if(H.phase==='ask'||H.phase==='open'||(H.phase==='reveal'&&performance.now()-H.revealAt<SHOW_ANSWER-300))showCtrl()});
   function ask(){clearTimers();stopVideo();H.qi++;H.qid=Date.now().toString(36);H.phase='ask';H.answers={};H.rank=[];H.mem.forEach(m=>m.last=null);window.scrollTo(0,0);push();SE.play('ask');showCtrl()}
   function openQ(){
     H.phase='open';H.openAt=performance.now();push();SE.play('start');
@@ -702,7 +702,7 @@ function startHost(){
       const m=H.mem.get(k),pts=H.rule.base+bonusAt(i);
       if(m){m.pts+=pts;m.cor++;m.time+=a.ms;m.last=pts}
       return {k,n:m?m.n:'?',t:m?m.t:0,ms:a.ms,pts}});
-    H.phase='reveal';const rn=Math.min(20,H.rank.length);H.revealEnd=rn?performance.now()+revealDelay(0,rn)+1200:0;push();
+    H.phase='reveal';H.revealAt=performance.now();const rn=Math.min(20,H.rank.length);H.revealEnd=rn?performance.now()+revealDelay(0,rn)+1200:0;push();showCtrl();
     H.timers.push(setTimeout(()=>{if(H.phase!=='reveal')return;const el=$('#hres');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},SHOW_ANSWER));
     SE.rankShow(rn,H.timers);
   }
